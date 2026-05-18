@@ -17,7 +17,7 @@ DEFAULT_ANALYSIS_CONFIG = {
         "seed": "",
     },
     "nn": {
-        "model": "checkpoint_19x19",
+        "model": "latest",
         "policy_softmax_temperature": 0.2,
     },
     "mcts": {

@@ -348,7 +348,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
             seed: "",
         },
         nn: {
-            model: "checkpoint_19x19",
+            model: "latest",
             policy_softmax_temperature: 0.2,
         },
         mcts: {

@@ -204,7 +204,7 @@ VITE_API_URL=""        # the URL where your backend (Django REST Framework) runs
       ],
       "algorithm": "mcts",
       "stats": {
-          "model": "checkpoint_19x19",
+          "model": "latest",
           "num_simulations": 500,
           "c_puct": 1.25,
           "dirichlet_alpha": 0.0,
