@@ -76,7 +76,6 @@ export interface AnalysisConfig {
         seed: string;
     };
     nn: {
-        model: string;
         policy_softmax_temperature: number;
     };
     mcts: {
@@ -97,6 +96,8 @@ export interface AnalysisConfig {
         include_policy: boolean;
         include_winrate: boolean;
         include_visits: boolean;
+        include_prediction_graphs: boolean;
+        prediction_graph_lengths: number;
     };
 }
 
@@ -106,6 +107,7 @@ export interface AnalysisResult {
         elapsed_ms: number;
         winrate: { black: number; white: number };
         policy: number[];
+        prediction_graphs?: [number, number][][];
         [key: string]: unknown;
     };
     top_moves: {

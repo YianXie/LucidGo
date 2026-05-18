@@ -207,7 +207,7 @@ const AnalysisConfigFields = ({
                     label="Include Top Moves:"
                     type="number"
                     value={analysisConfig.output.include_top_moves}
-                    inputProps={{ min: 0, max: 10, step: 1 }}
+                    inputProps={{ min: 1, max: 10, step: 1 }}
                     tooltip="How many candidate moves to return, ranked by the algorithm's scoring. Default is 5. Set to 1 if you just want the best move; set higher (up to 10) if you want a broader view of the AI's options."
                     onChange={(v) =>
                         patch("output", { include_top_moves: Number(v) })
@@ -230,6 +230,26 @@ const AnalysisConfigFields = ({
                     checked={analysisConfig.output.include_visits}
                     tooltip="Whether to include the MCTS visit count for each top move. Only meaningful when using the MCTS algorithm — the visit count shows how much time MCTS spent investigating each candidate."
                     onChange={(v) => patch("output", { include_visits: v })}
+                />
+                <ConfigCheckbox
+                    label="Include Prediction Graphs"
+                    checked={analysisConfig.output.include_prediction_graphs}
+                    tooltip="Whether to include the prediction graph after each recommended move."
+                    onChange={(v) =>
+                        patch("output", { include_prediction_graphs: v })
+                    }
+                />
+                <ConfigSlider
+                    label="Prediction Graph Lengths:"
+                    tooltip="The number of moves to display in the prediction graph"
+                    value={analysisConfig.output.prediction_graph_lengths}
+                    min={1}
+                    max={10}
+                    step={1}
+                    ariaLabel="prediction-graph-lengths"
+                    onChange={(v) =>
+                        patch("output", { prediction_graph_lengths: v })
+                    }
                 />
             </ConfigSection>
         </Box>

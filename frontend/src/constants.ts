@@ -348,7 +348,6 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
             seed: "",
         },
         nn: {
-            model: "latest",
             policy_softmax_temperature: 0.2,
         },
         mcts: {
@@ -369,6 +368,8 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
             include_policy: true,
             include_winrate: true,
             include_visits: true,
+            include_prediction_graphs: true,
+            prediction_graph_lengths: 5,
         },
     },
 };

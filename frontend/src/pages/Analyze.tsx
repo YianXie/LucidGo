@@ -281,6 +281,7 @@ const Demo = () => {
                     POST_ANALYSIS_URL,
                     request
                 );
+                console.log(data);
                 return data;
             } catch (error) {
                 toast.error(

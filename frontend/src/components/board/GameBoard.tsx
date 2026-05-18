@@ -121,6 +121,9 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
 
         const hoverRef = useRef<(event: MouseEvent) => void>(() => {});
         const clickRef = useRef<(event: MouseEvent) => void>(() => {});
+        const hoveredTopMoveIdxRef = useRef<number | null>(null);
+        const analysisHoverRef = useRef<(event: MouseEvent) => void>(() => {});
+        const analysisLeaveRef = useRef<() => void>(() => {});
 
         useEffect(() => {
             if (!gameData) return;
@@ -187,6 +190,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         }, []);
 
         useEffect(() => {
+            hoveredTopMoveIdxRef.current = null;
             const cm = currentMoveIndex ?? 0;
             let g = Board.fromDimensions(boardSize);
             for (let i = 0; i < Math.min(cm, replayMoves.length); i++) {
@@ -306,6 +310,20 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             };
         }, [live, gameData, onMoveChange]);
 
+        useEffect(() => {
+            if (live) return;
+            const canvas = canvasRef.current;
+            if (!canvas) return;
+            const onMove = (e: MouseEvent) => analysisHoverRef.current(e);
+            const onLeave = () => analysisLeaveRef.current();
+            canvas.addEventListener("mousemove", onMove);
+            canvas.addEventListener("mouseleave", onLeave);
+            return () => {
+                canvas.removeEventListener("mousemove", onMove);
+                canvas.removeEventListener("mouseleave", onLeave);
+            };
+        }, [live]);
+
         const clientToCanvasCoords = (x: number, y: number) => {
             if (!canvasRef.current) return [null, null] as const;
 
@@ -353,6 +371,34 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 Math.round(boardSize - 1 - (y - padding) / margin),
                 Math.round((x - padding) / margin),
             ];
+        };
+
+        /** Returns the index (into top_moves) of whichever top-move stone the
+         *  given canvas coords are hovering over, or null if none. Only operates
+         *  on single-overlay mode since prediction graphs are per-overlay. */
+        const getTopMoveAtCoords = (
+            canvasX: number,
+            canvasY: number
+        ): number | null => {
+            if (overlays.length !== 1) return null;
+            const analysisIndex = currentMoveIndex ?? 0;
+            const slice = overlays[0].analysisData?.[analysisIndex];
+            if (!slice?.top_moves?.length) return null;
+            if (!slice.stats?.prediction_graphs?.length) return null;
+
+            for (const [index, topMove] of slice.top_moves.entries()) {
+                if (index >= slice.stats.prediction_graphs.length) continue;
+                const pt = parseGtpBoardPoint(topMove.move);
+                if (!pt) continue;
+                const [row, col] = pt;
+                if (row < 0 || row >= boardSize || col < 0 || col >= boardSize)
+                    continue;
+                const [cx, cy] = boardToCanvasCoords(row, col);
+                if (Math.hypot(canvasX - cx, canvasY - cy) <= stoneRadius) {
+                    return index;
+                }
+            }
+            return null;
         };
 
         const drawBoard = (canvasContext: CanvasRenderingContext2D) => {
@@ -580,6 +626,60 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             }
         };
 
+        /** Draws the predicted response sequence for the hovered top move.
+         *  Stones are numbered 1…N in the order they are played, alternating
+         *  colors starting with the opponent of the current side to move. */
+        const drawPredictionGraph = (
+            canvasContext: CanvasRenderingContext2D,
+            hoveredIdx: number,
+            sideToMove: "B" | "W"
+        ) => {
+            if (overlays.length !== 1) return;
+            const analysisIndex = currentMoveIndex ?? 0;
+            const slice = overlays[0].analysisData?.[analysisIndex];
+            const graphMoves = slice?.stats?.prediction_graphs?.[hoveredIdx];
+            if (!graphMoves?.length) return;
+
+            const fontSize = Math.max(9, Math.floor(stoneRadius * 0.68));
+            let color: "B" | "W" = sideToMove === "B" ? "W" : "B";
+
+            for (const [i, [row, col]] of graphMoves.entries()) {
+                if (
+                    row < 0 ||
+                    col < 0 ||
+                    row >= boardSize ||
+                    col >= boardSize
+                ) {
+                    color = color === "B" ? "W" : "B";
+                    continue;
+                }
+
+                const [cx, cy] = boardToCanvasCoords(row, col);
+                const fillColor =
+                    color === "B"
+                        ? "rgba(30,30,30,0.88)"
+                        : "rgba(225,225,225,0.88)";
+                const textColor = color === "B" ? "#fff" : "#111";
+
+                canvasContext.beginPath();
+                canvasContext.arc(cx, cy, stoneRadius - 2, 0, 2 * Math.PI);
+                canvasContext.fillStyle = fillColor;
+                canvasContext.fill();
+                canvasContext.lineWidth = 1.5;
+                canvasContext.strokeStyle = "rgba(0,0,0,0.55)";
+                canvasContext.stroke();
+                canvasContext.closePath();
+
+                canvasContext.font = `bold ${fontSize}px Arial`;
+                canvasContext.textBaseline = "middle";
+                canvasContext.textAlign = "center";
+                canvasContext.fillStyle = textColor;
+                canvasContext.fillText(String(i + 1), cx, cy);
+
+                color = color === "B" ? "W" : "B";
+            }
+        };
+
         const redrawBoardAndStones = (
             canvasContext: CanvasRenderingContext2D | null
         ) => {
@@ -598,6 +698,14 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 drawSingleOverlay(canvasContext, overlays[0], sideToMove);
             } else if (overlays.length > 1) {
                 drawMultiOverlays(canvasContext, overlays);
+            }
+
+            if (hoveredTopMoveIdxRef.current !== null) {
+                drawPredictionGraph(
+                    canvasContext,
+                    hoveredTopMoveIdxRef.current,
+                    sideToMove
+                );
             }
         };
 
@@ -731,6 +839,31 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             }
         };
 
+        const handleAnalysisHover = (event: MouseEvent) => {
+            const canvas = canvasRef.current;
+            if (!canvas) return;
+
+            const { clientX, clientY } = event;
+            const coords = clientToCanvasCoords(clientX, clientY);
+            if (coords[0] === null || coords[1] === null) return;
+
+            const newIdx = getTopMoveAtCoords(coords[0], coords[1]);
+            if (newIdx !== hoveredTopMoveIdxRef.current) {
+                hoveredTopMoveIdxRef.current = newIdx;
+                const ctx = canvas.getContext("2d");
+                redrawBoardAndStones(ctx);
+            }
+        };
+
+        const handleAnalysisLeave = () => {
+            if (hoveredTopMoveIdxRef.current === null) return;
+            hoveredTopMoveIdxRef.current = null;
+            const canvas = canvasRef.current;
+            if (!canvas) return;
+            const ctx = canvas.getContext("2d");
+            redrawBoardAndStones(ctx);
+        };
+
         const getAIMove = async (
             movesForRequest: GameMove[]
         ): Promise<[string, [number, number]] | null> => {
@@ -785,6 +918,8 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
 
         hoverRef.current = handleHover;
         clickRef.current = handleClick;
+        analysisHoverRef.current = handleAnalysisHover;
+        analysisLeaveRef.current = handleAnalysisLeave;
 
         const handlePassMoveRef = useRef(handlePassMove);
         handlePassMoveRef.current = handlePassMove;

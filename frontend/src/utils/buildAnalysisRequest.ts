@@ -18,9 +18,19 @@ export const buildAnalysisRequest = (
             ],
             ...FIELDS_TO_MERGE.reduce(
                 (acc, field) => {
-                    acc[field] = analysisConfig.general[
-                        field as keyof typeof analysisConfig.general
-                    ] as number;
+                    const val =
+                        analysisConfig.general[
+                            field as keyof typeof analysisConfig.general
+                        ];
+                    if (field === "seed") {
+                        const trimmed = String(val).trim();
+                        if (trimmed !== "") {
+                            const parsed = Number(trimmed);
+                            if (!isNaN(parsed)) acc[field] = parsed;
+                        }
+                    } else {
+                        acc[field] = val as number;
+                    }
                     return acc;
                 },
                 {} as Record<string, number>
