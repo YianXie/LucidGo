@@ -185,14 +185,13 @@ const Game = ({
             direction={{ xs: "column", md: "row" }}
             alignItems={{ xs: "stretch", md: "flex-start" }}
             justifyContent="center"
-            sx={{
-                position: "relative",
-                width: { xs: "100%", md: "max-content" },
-                maxWidth: "none",
-                mx: "auto",
-                flexShrink: 0,
-                transformOrigin: "center center",
-                willChange: "transform",
+                sx={{
+                    position: "relative",
+                    width: { xs: "100%", md: "max-content" },
+                    maxWidth: "none",
+                    mx: "auto",
+                    flexShrink: { xs: 1, md: 0 },
+                    willChange: "transform",
                 ...(isDeleting && {
                     animation: `boardDeleteExit ${ANIMATION_MS}ms ease-in forwards`,
                     pointerEvents: "none",
