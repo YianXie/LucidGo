@@ -564,7 +564,7 @@ const Demo = () => {
             >
                 <Box
                     sx={{
-                        width: "max-content",
+                        width: { xs: "100%", md: "max-content" },
                         minWidth: "100%",
                         boxSizing: "border-box",
                         display: "flex",
