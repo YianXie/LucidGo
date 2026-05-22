@@ -32,7 +32,7 @@ dependencies = [
   "httpcore==1.0.9",
   "httpx==0.28.1",
   "identify==2.6.15",
-  "idna==3.10",
+  "idna==3.15",
   "iniconfig==2.3.0",
   "isort==7.0.0",
   "license-expression==30.4.4",
