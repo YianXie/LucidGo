@@ -12,9 +12,11 @@ import {
 const AnalysisConfigFields = ({
     analysisConfig,
     setAnalysisConfig,
+    hideSection = [],
 }: {
     analysisConfig: AnalysisConfig;
     setAnalysisConfig: (config: AnalysisConfig) => void;
+    hideSection?: (keyof AnalysisConfig)[];
 }) => {
     const patch = (
         section: keyof AnalysisConfig,
@@ -141,117 +143,129 @@ const AnalysisConfigFields = ({
 
     return (
         <Box sx={{ display: "flex", flexDirection: "column" }}>
-            <ConfigSection title="General">
-                <ConfigSelect
-                    label="Algorithm:"
-                    value={analysisConfig.general.algorithm}
-                    labelID="algorithm-label"
-                    id="algorithm-select"
-                    options={[
-                        { value: "nn", label: "Neural Network" },
-                        { value: "mcts", label: "Monte Carlo Tree Search" },
-                        { value: "minimax", label: "MiniMax" },
-                    ]}
-                    onChange={(v) => patch("general", { algorithm: v })}
-                />
-                <ConfigSelect
-                    label="Rules:"
-                    value={analysisConfig.general.rules}
-                    labelID="rules-label"
-                    id="rules-select"
-                    tooltip="Determines how territory and scoring are calculated. Match this to the ruleset your game was actually played under."
-                    options={[
-                        { value: "japanese", label: "Japanese" },
-                        { value: "chinese", label: "Chinese" },
-                    ]}
-                    onChange={(v) => patch("general", { rules: v })}
-                />
-                <ConfigTextField
-                    label="Komi:"
-                    type="number"
-                    value={analysisConfig.general.komi}
-                    inputProps={{ min: 0.5, max: 10.5, step: 1.0 }}
-                    onChange={(v) => patch("general", { komi: Number(v) })}
-                />
-                <ConfigSlider
-                    label="Max Time (ms):"
-                    tooltip="Note: 0 means no time limit"
-                    value={analysisConfig.general.max_time_ms}
-                    min={0}
-                    max={5000}
-                    step={100}
-                    ariaLabel="max-time-ms"
-                    onChange={(v) => patch("general", { max_time_ms: v })}
-                />
-                <ConfigTextField
-                    label="Temperature:"
-                    type="number"
-                    value={analysisConfig.general.temperature}
-                    inputProps={{ min: 0, max: 1, step: 0.1 }}
-                    tooltip="Controls how much randomness is applied when selecting moves. `0` means the AI always picks the highest-scoring option deterministically. Values above 0 introduce stochasticity — useful if you want to see varied candidate moves rather than always the same top choice."
-                    onChange={(v) =>
-                        patch("general", { temperature: Number(v) })
-                    }
-                />
-                <ConfigTextField
-                    label="Seed:"
-                    type="text"
-                    value={analysisConfig.general.seed}
-                    tooltip="Random seed for the analysis. Leave it empty to get a different result each run. Set a fixed integer to make results reproducible."
-                    onChange={(v) => patch("general", { seed: v as string })}
-                />
-            </ConfigSection>
-            {algorithmContent[analysisConfig.general.algorithm]}
-            <ConfigSection title="Output">
-                <ConfigTextField
-                    label="Include Top Moves:"
-                    type="number"
-                    value={analysisConfig.output.include_top_moves}
-                    inputProps={{ min: 1, max: 10, step: 1 }}
-                    tooltip="How many candidate moves to return, ranked by the algorithm's scoring. Default is 5. Set to 1 if you just want the best move; set higher (up to 10) if you want a broader view of the AI's options."
-                    onChange={(v) =>
-                        patch("output", { include_top_moves: Number(v) })
-                    }
-                />
-                <ConfigCheckbox
-                    label="Include Policy"
-                    checked={analysisConfig.output.include_policy}
-                    tooltip="Whether to include the neural network's raw policy probability for each top move. Useful for understanding how the network's prior compares to the MCTS-refined ranking."
-                    onChange={(v) => patch("output", { include_policy: v })}
-                />
-                <ConfigCheckbox
-                    label="Include Win Rate"
-                    checked={analysisConfig.output.include_winrate}
-                    tooltip="Whether to include the estimated win probability for each top move. Turn this off if you only care about move ordering and want a lighter response."
-                    onChange={(v) => patch("output", { include_winrate: v })}
-                />
-                <ConfigCheckbox
-                    label="Include Visits"
-                    checked={analysisConfig.output.include_visits}
-                    tooltip="Whether to include the MCTS visit count for each top move. Only meaningful when using the MCTS algorithm — the visit count shows how much time MCTS spent investigating each candidate."
-                    onChange={(v) => patch("output", { include_visits: v })}
-                />
-                <ConfigCheckbox
-                    label="Include Prediction Graphs"
-                    checked={analysisConfig.output.include_prediction_graphs}
-                    tooltip="Whether to include the prediction graph after each recommended move."
-                    onChange={(v) =>
-                        patch("output", { include_prediction_graphs: v })
-                    }
-                />
-                <ConfigSlider
-                    label="Prediction Graph Lengths:"
-                    tooltip="The number of moves to display in the prediction graph"
-                    value={analysisConfig.output.prediction_graph_lengths}
-                    min={1}
-                    max={10}
-                    step={1}
-                    ariaLabel="prediction-graph-lengths"
-                    onChange={(v) =>
-                        patch("output", { prediction_graph_lengths: v })
-                    }
-                />
-            </ConfigSection>
+            {!hideSection.includes("general") && (
+                <ConfigSection title="General">
+                    <ConfigSelect
+                        label="Algorithm:"
+                        value={analysisConfig.general.algorithm}
+                        labelID="algorithm-label"
+                        id="algorithm-select"
+                        options={[
+                            { value: "nn", label: "Neural Network" },
+                            { value: "mcts", label: "Monte Carlo Tree Search" },
+                            { value: "minimax", label: "MiniMax" },
+                        ]}
+                        onChange={(v) => patch("general", { algorithm: v })}
+                    />
+                    <ConfigSelect
+                        label="Rules:"
+                        value={analysisConfig.general.rules}
+                        labelID="rules-label"
+                        id="rules-select"
+                        tooltip="Determines how territory and scoring are calculated. Match this to the ruleset your game was actually played under."
+                        options={[
+                            { value: "japanese", label: "Japanese" },
+                            { value: "chinese", label: "Chinese" },
+                        ]}
+                        onChange={(v) => patch("general", { rules: v })}
+                    />
+                    <ConfigTextField
+                        label="Komi:"
+                        type="number"
+                        value={analysisConfig.general.komi}
+                        inputProps={{ min: 0.5, max: 10.5, step: 1.0 }}
+                        onChange={(v) => patch("general", { komi: Number(v) })}
+                    />
+                    <ConfigSlider
+                        label="Max Time (ms):"
+                        tooltip="Note: 0 means no time limit"
+                        value={analysisConfig.general.max_time_ms}
+                        min={0}
+                        max={5000}
+                        step={100}
+                        ariaLabel="max-time-ms"
+                        onChange={(v) => patch("general", { max_time_ms: v })}
+                    />
+                    <ConfigTextField
+                        label="Temperature:"
+                        type="number"
+                        value={analysisConfig.general.temperature}
+                        inputProps={{ min: 0, max: 1, step: 0.1 }}
+                        tooltip="Controls how much randomness is applied when selecting moves. `0` means the AI always picks the highest-scoring option deterministically. Values above 0 introduce stochasticity — useful if you want to see varied candidate moves rather than always the same top choice."
+                        onChange={(v) =>
+                            patch("general", { temperature: Number(v) })
+                        }
+                    />
+                    <ConfigTextField
+                        label="Seed:"
+                        type="text"
+                        value={analysisConfig.general.seed}
+                        tooltip="Random seed for the analysis. Leave it empty to get a different result each run. Set a fixed integer to make results reproducible."
+                        onChange={(v) =>
+                            patch("general", { seed: v as string })
+                        }
+                    />
+                </ConfigSection>
+            )}
+            {!hideSection.includes(
+                analysisConfig.general.algorithm as keyof AnalysisConfig
+            ) && algorithmContent[analysisConfig.general.algorithm]}
+            {!hideSection.includes("output") && (
+                <ConfigSection title="Output">
+                    <ConfigTextField
+                        label="Include Top Moves:"
+                        type="number"
+                        value={analysisConfig.output.include_top_moves}
+                        inputProps={{ min: 1, max: 10, step: 1 }}
+                        tooltip="How many candidate moves to return, ranked by the algorithm's scoring. Default is 5. Set to 1 if you just want the best move; set higher (up to 10) if you want a broader view of the AI's options."
+                        onChange={(v) =>
+                            patch("output", { include_top_moves: Number(v) })
+                        }
+                    />
+                    <ConfigCheckbox
+                        label="Include Policy"
+                        checked={analysisConfig.output.include_policy}
+                        tooltip="Whether to include the neural network's raw policy probability for each top move. Useful for understanding how the network's prior compares to the MCTS-refined ranking."
+                        onChange={(v) => patch("output", { include_policy: v })}
+                    />
+                    <ConfigCheckbox
+                        label="Include Win Rate"
+                        checked={analysisConfig.output.include_winrate}
+                        tooltip="Whether to include the estimated win probability for each top move. Turn this off if you only care about move ordering and want a lighter response."
+                        onChange={(v) =>
+                            patch("output", { include_winrate: v })
+                        }
+                    />
+                    <ConfigCheckbox
+                        label="Include Visits"
+                        checked={analysisConfig.output.include_visits}
+                        tooltip="Whether to include the MCTS visit count for each top move. Only meaningful when using the MCTS algorithm — the visit count shows how much time MCTS spent investigating each candidate."
+                        onChange={(v) => patch("output", { include_visits: v })}
+                    />
+                    <ConfigCheckbox
+                        label="Include Prediction Graphs"
+                        checked={
+                            analysisConfig.output.include_prediction_graphs
+                        }
+                        tooltip="Whether to include the prediction graph after each recommended move."
+                        onChange={(v) =>
+                            patch("output", { include_prediction_graphs: v })
+                        }
+                    />
+                    <ConfigSlider
+                        label="Prediction Graph Lengths:"
+                        tooltip="The number of moves to display in the prediction graph"
+                        value={analysisConfig.output.prediction_graph_lengths}
+                        min={1}
+                        max={10}
+                        step={1}
+                        ariaLabel="prediction-graph-lengths"
+                        onChange={(v) =>
+                            patch("output", { prediction_graph_lengths: v })
+                        }
+                    />
+                </ConfigSection>
+            )}
         </Box>
     );
 };
