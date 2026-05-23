@@ -191,7 +191,7 @@ const Compare = () => {
 
         // Disable the prediction graph feature for better performance
         // Since the comparison page does not support prediction graph
-        const laneAnalysisConfigCopy = { ...lane.analysisConfig };
+        const laneAnalysisConfigCopy = structuredClone(lane.analysisConfig);
         laneAnalysisConfigCopy.output.include_prediction_graphs = false;
         const request = buildAnalysisRequest(
             laneAnalysisConfigCopy,
