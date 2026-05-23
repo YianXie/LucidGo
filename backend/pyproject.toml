@@ -74,6 +74,7 @@ dependencies = [
   "stevedore==5.5.0",
   "tomli==2.3.0",
   "tomli-w==1.2.0",
+  "torch==2.11.0",
   "types-pyyaml==6.0.12.20250915",
   "typing-extensions==4.14.1",
   "typing-inspection==0.4.1",
