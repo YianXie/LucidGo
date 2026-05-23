@@ -5,15 +5,26 @@
  * in the Analyze page comparison checkboxes).
  */
 export const COMPARE_COLORS: readonly string[] = [
-    "#E53935", // red
-    "#1E88E5", // blue
-    "#43A047", // green
-    "#FB8C00", // orange
-    "#8E24AA", // purple
+    "rgb(229, 57, 53)", // red
+    "rgb(30, 136, 229)", // blue
+    "rgb(67, 160, 71)", // green
+    "rgb(251, 140, 0)", // orange
+    "rgb(142, 36, 170)", // purple
 ];
 
 export const MAX_COMPARE_LANES = COMPARE_COLORS.length;
 
+export function getRGBFromString(string: string): [number, number, number] {
+    const numbers = string.match(/\d+(\.\d+)?/g) as [string, string, string];
+    return [parseInt(numbers[0]), parseInt(numbers[1]), parseInt(numbers[2])];
+}
+
 export function compareColorAt(index: number): string {
     return COMPARE_COLORS[index % COMPARE_COLORS.length];
+}
+
+export function getContrastColor(color: string): string {
+    const [r, g, b] = getRGBFromString(color);
+    const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+    return yiq >= 128 ? "#000000" : "#ffffff";
 }

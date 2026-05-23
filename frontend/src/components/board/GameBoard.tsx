@@ -12,6 +12,7 @@ import {
     isValidMove,
 } from "@/types/game";
 import { buildAnalysisRequest } from "@/utils/buildAnalysisRequest";
+import { getContrastColor } from "@/utils/compareColors";
 import {
     parseGtpBoardPoint,
     toGTPFormat,
@@ -574,13 +575,13 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             // we can fan-offset overlapping markers.
             const groups = new Map<
                 string,
-                { color: string; row: number; col: number }[]
+                { color: string; row: number; col: number; index: number }[]
             >();
             overlayList.forEach((overlay) => {
                 const slice = overlay.analysisData?.[analysisIndex];
                 if (!slice?.top_moves?.length) return;
 
-                for (const entry of slice.top_moves) {
+                for (const [index, entry] of slice.top_moves.entries()) {
                     const pt = parseGtpBoardPoint(entry.move);
                     if (!pt) continue;
                     const [row, col] = pt;
@@ -589,14 +590,14 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
 
                     const key = `${row},${col}`;
                     const arr = groups.get(key) ?? [];
-                    arr.push({ color: overlay.color, row, col });
+                    arr.push({ color: overlay.color, row, col, index });
                     groups.set(key, arr);
-                    break;
                 }
             });
 
             const dotRadius = stoneRadius * 0.7;
             const offsetDistance = stoneRadius * 0.55;
+            const fontSize = Math.max(9, Math.floor(stoneRadius * 0.68));
 
             for (const markers of groups.values()) {
                 const n = markers.length;
@@ -622,6 +623,16 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                     canvasContext.strokeStyle = "rgba(0,0,0,0.6)";
                     canvasContext.stroke();
                     canvasContext.closePath();
+
+                    canvasContext.font = `bold ${fontSize}px Arial`;
+                    canvasContext.textBaseline = "middle";
+                    canvasContext.textAlign = "center";
+                    canvasContext.fillStyle = getContrastColor(marker.color);
+                    canvasContext.fillText(
+                        String(marker.index + 1),
+                        drawX,
+                        drawY
+                    );
                 });
             }
         };
