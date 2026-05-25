@@ -1,3 +1,5 @@
+import type { AiViewSettings } from "@/types/game";
+import { DEFAULT_AI_VIEW } from "@/utils/board";
 import ArrowBackIosIcon from "@mui/icons-material/ArrowBackIos";
 import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
 import BackHandIcon from "@mui/icons-material/BackHand";
@@ -18,9 +20,6 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { useState } from "react";
-
-import { DEFAULT_AI_VIEW } from "@/utils/board";
-import type { AiViewSettings } from "@/types/game";
 
 import ControlMoveButton from "./ControlMoveButton";
 

@@ -19,12 +19,12 @@ import {
     WinrateResult,
     isValidMove,
 } from "@/types/game";
+import { defaultBoard as createDefaultBoard } from "@/utils/board";
 import {
     buildAnalysisRequest,
     buildWinrateRequest,
 } from "@/utils/buildAnalysisRequest";
 import { toGTPFormat } from "@/utils/coordinates";
-import { defaultBoard as createDefaultBoard } from "@/utils/board";
 import Box from "@mui/material/Box";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import Typography from "@mui/material/Typography";

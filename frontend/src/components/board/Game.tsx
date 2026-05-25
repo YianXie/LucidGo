@@ -6,8 +6,8 @@ import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
 import { ANALYSIS_RIGHT_PANEL_WIDTH } from "@/constants";
 import { ANIMATION_MS } from "@/constants";
 import {
-    type AnalysisConfig,
     type AiViewSettings,
+    type AnalysisConfig,
     type GameData,
     type GameSource,
     type GameState,

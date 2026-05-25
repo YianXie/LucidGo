@@ -1,8 +1,4 @@
-import {
-    AiViewSettings,
-    AnalysisConfig,
-    GameState,
-} from "@/types/game";
+import { AiViewSettings, AnalysisConfig, GameState } from "@/types/game";
 
 export const DEFAULT_AI_VIEW: AiViewSettings = {
     showRecommendedMoves: true,

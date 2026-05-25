@@ -18,20 +18,20 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import usePageTitle from "@/hooks/usePageTitle";
 import {
+    type AiViewSettings,
     type AnalysisConfig,
     type AnalysisResult,
-    type AiViewSettings,
     type GameData,
     type HistoryEntry,
     type WinrateResult,
     isValidMove,
 } from "@/types/game";
+import { DEFAULT_AI_VIEW } from "@/utils/board";
 import {
     buildAnalysisRequest,
     buildWinrateRequest,
 } from "@/utils/buildAnalysisRequest";
 import { MAX_COMPARE_LANES, compareColorAt } from "@/utils/compareColors";
-import { DEFAULT_AI_VIEW } from "@/utils/board";
 import { toGTPFormat } from "@/utils/coordinates";
 import TuneIcon from "@mui/icons-material/Tune";
 import Box from "@mui/material/Box";
@@ -523,7 +523,10 @@ const Compare = () => {
                                 onPassMove={onPassMove}
                                 aiView={aiView}
                                 onAiViewChange={(updates) =>
-                                    setAiView((prev) => ({ ...prev, ...updates }))
+                                    setAiView((prev) => ({
+                                        ...prev,
+                                        ...updates,
+                                    }))
                                 }
                             />
                             {aiView.showWinrateGraph && (
