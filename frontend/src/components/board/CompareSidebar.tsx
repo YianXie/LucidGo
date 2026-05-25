@@ -1,7 +1,7 @@
 import Controls from "@/components/board/Controls";
 import WinRate from "@/components/board/WinRate";
 import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
-import type { AnalysisConfig } from "@/types/game";
+import type { AiViewSettings, AnalysisConfig } from "@/types/game";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import FormControlLabel from "@mui/material/FormControlLabel";
@@ -41,6 +41,8 @@ type CompareSidebarProps = {
     /* Win rate for the active lane */
     winrateData: { black: number; white: number }[];
     setCurrentMoveIndex: (move: number) => void;
+    aiView: AiViewSettings;
+    onAiViewChange: (updates: Partial<AiViewSettings>) => void;
 };
 
 /**
@@ -65,6 +67,8 @@ const CompareSidebar = ({
     onPassMove,
     winrateData,
     setCurrentMoveIndex,
+    aiView,
+    onAiViewChange,
 }: CompareSidebarProps) => {
     const active = lanes[activeLaneIndex];
     const anyLoading = lanes.some((l) => l.loading);
@@ -79,6 +83,8 @@ const CompareSidebar = ({
                 currentMoveIndex={currentMoveIndex}
                 onMoveChange={onMoveChange}
                 onPassMove={onPassMove}
+                aiView={aiView}
+                onAiViewChange={onAiViewChange}
                 sx={{
                     borderRadius: 0,
                     boxShadow: "none",
@@ -90,19 +96,21 @@ const CompareSidebar = ({
             />
 
             {/* 2. Win Rate */}
-            <Box
-                sx={{
-                    borderBottom: 1,
-                    borderColor: "divider",
-                    flexShrink: 0,
-                }}
-            >
-                <WinRate
-                    data={winrateData}
-                    setMove={setCurrentMoveIndex}
-                    currentMove={currentMoveIndex ?? 0}
-                />
-            </Box>
+            {aiView.showWinrateGraph && (
+                <Box
+                    sx={{
+                        borderBottom: 1,
+                        borderColor: "divider",
+                        flexShrink: 0,
+                    }}
+                >
+                    <WinRate
+                        data={winrateData}
+                        setMove={setCurrentMoveIndex}
+                        currentMove={currentMoveIndex ?? 0}
+                    />
+                </Box>
+            )}
 
             {/* 3. Lane tabs */}
             <Box

@@ -24,6 +24,7 @@ import {
     buildWinrateRequest,
 } from "@/utils/buildAnalysisRequest";
 import { toGTPFormat } from "@/utils/coordinates";
+import { defaultBoard as createDefaultBoard } from "@/utils/board";
 import Box from "@mui/material/Box";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import Typography from "@mui/material/Typography";
@@ -31,20 +32,11 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "react-toastify";
 
 const defaultBoard = (analysisConfig: AnalysisConfig): GameState => ({
+    ...createDefaultBoard(analysisConfig),
     name: "Ke Jie v.s. AlphaGo Game 1",
-    file: null,
-    gameID: null,
     sgfContent: SGF_SAMPLE,
     gameData: SGF_SAMPLE_GAME_DATA as GameData,
-    analysisData: null,
-    winrate: [],
-    currentMoveIndex: null,
-    loading: false,
     source: "sample",
-    live: false,
-    loadedValue: null,
-    analysisConfig: analysisConfig,
-    draftAnalysisConfig: analysisConfig,
 });
 
 const Demo = () => {

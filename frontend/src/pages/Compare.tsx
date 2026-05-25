@@ -20,6 +20,7 @@ import usePageTitle from "@/hooks/usePageTitle";
 import {
     type AnalysisConfig,
     type AnalysisResult,
+    type AiViewSettings,
     type GameData,
     type HistoryEntry,
     type WinrateResult,
@@ -30,6 +31,7 @@ import {
     buildWinrateRequest,
 } from "@/utils/buildAnalysisRequest";
 import { MAX_COMPARE_LANES, compareColorAt } from "@/utils/compareColors";
+import { DEFAULT_AI_VIEW } from "@/utils/board";
 import { toGTPFormat } from "@/utils/coordinates";
 import TuneIcon from "@mui/icons-material/Tune";
 import Box from "@mui/material/Box";
@@ -75,6 +77,7 @@ const Compare = () => {
     const [runForAll, setRunForAll] = useState<boolean>(false);
     const [settingsDrawerOpen, setSettingsDrawerOpen] =
         useState<boolean>(false);
+    const [aiView, setAiView] = useState<AiViewSettings>(DEFAULT_AI_VIEW);
     const [bootstrapped, setBootstrapped] = useState<boolean>(false);
 
     const gameBoardRef = useRef<GameBoardHandle | null>(null);
@@ -404,6 +407,9 @@ const Compare = () => {
         onPassMove,
         winrateData: activeLane?.winrate ?? [],
         setCurrentMoveIndex: (move: number) => setCurrentMoveIndex(move),
+        aiView,
+        onAiViewChange: (updates: Partial<AiViewSettings>) =>
+            setAiView((prev) => ({ ...prev, ...updates })),
     };
 
     if (!bootstrapped || !gameData) {
@@ -504,6 +510,7 @@ const Compare = () => {
                             onViewSample={() => {}}
                             onLive={() => {}}
                             onFileChange={() => {}}
+                            showRecommendedMoves={aiView.showRecommendedMoves}
                         />
 
                         {/* Mobile: shared controls + winrate below the board */}
@@ -514,12 +521,18 @@ const Compare = () => {
                                 currentMoveIndex={currentMoveIndex}
                                 onMoveChange={onMoveChange}
                                 onPassMove={onPassMove}
+                                aiView={aiView}
+                                onAiViewChange={(updates) =>
+                                    setAiView((prev) => ({ ...prev, ...updates }))
+                                }
                             />
-                            <WinRate
-                                data={activeLane?.winrate ?? []}
-                                setMove={setCurrentMoveIndex}
-                                currentMove={currentMoveIndex}
-                            />
+                            {aiView.showWinrateGraph && (
+                                <WinRate
+                                    data={activeLane?.winrate ?? []}
+                                    setMove={setCurrentMoveIndex}
+                                    currentMove={currentMoveIndex}
+                                />
+                            )}
                         </Box>
                     </Box>
 

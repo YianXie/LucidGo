@@ -1,4 +1,13 @@
-import { AnalysisConfig, GameState } from "@/types/game";
+import {
+    AiViewSettings,
+    AnalysisConfig,
+    GameState,
+} from "@/types/game";
+
+export const DEFAULT_AI_VIEW: AiViewSettings = {
+    showRecommendedMoves: true,
+    showWinrateGraph: true,
+};
 
 export function defaultBoard(analysisConfig: AnalysisConfig): GameState {
     return {
@@ -16,5 +25,6 @@ export function defaultBoard(analysisConfig: AnalysisConfig): GameState {
         loadedValue: null,
         analysisConfig: analysisConfig,
         draftAnalysisConfig: analysisConfig,
+        aiView: DEFAULT_AI_VIEW,
     };
 }

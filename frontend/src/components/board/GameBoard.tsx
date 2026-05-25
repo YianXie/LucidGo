@@ -58,6 +58,7 @@ type GameBoardProps = {
     onViewSample: () => void;
     onLive: () => void;
     onFileChange: (file: File | null | undefined) => void;
+    showRecommendedMoves?: boolean;
 };
 
 /** Side to play at board position `moveIndex` (0 = empty board, Black moves first). */
@@ -96,6 +97,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             onViewSample,
             onLive,
             onFileChange,
+            showRecommendedMoves = true,
         },
         ref
     ) {
@@ -226,6 +228,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             boardSize,
             boardImageData,
             overlays,
+            showRecommendedMoves,
         ]);
 
         useEffect(() => {
@@ -312,6 +315,15 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         }, [live, gameData, onMoveChange]);
 
         useEffect(() => {
+            if (showRecommendedMoves) return;
+            hoveredTopMoveIdxRef.current = null;
+            if (!canvasRef.current) return;
+            const canvasContext = canvasRef.current.getContext("2d");
+            redrawBoardAndStones(canvasContext);
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [showRecommendedMoves]);
+
+        useEffect(() => {
             if (live) return;
             const canvas = canvasRef.current;
             if (!canvas) return;
@@ -381,6 +393,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             canvasX: number,
             canvasY: number
         ): number | null => {
+            if (!showRecommendedMoves) return null;
             if (overlays.length !== 1) return null;
             const analysisIndex = currentMoveIndex ?? 0;
             const slice = overlays[0].analysisData?.[analysisIndex];
@@ -705,18 +718,20 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 replayMoves
             );
 
-            if (overlays.length === 1) {
-                drawSingleOverlay(canvasContext, overlays[0], sideToMove);
-            } else if (overlays.length > 1) {
-                drawMultiOverlays(canvasContext, overlays);
-            }
+            if (showRecommendedMoves) {
+                if (overlays.length === 1) {
+                    drawSingleOverlay(canvasContext, overlays[0], sideToMove);
+                } else if (overlays.length > 1) {
+                    drawMultiOverlays(canvasContext, overlays);
+                }
 
-            if (hoveredTopMoveIdxRef.current !== null) {
-                drawPredictionGraph(
-                    canvasContext,
-                    hoveredTopMoveIdxRef.current,
-                    sideToMove
-                );
+                if (hoveredTopMoveIdxRef.current !== null) {
+                    drawPredictionGraph(
+                        canvasContext,
+                        hoveredTopMoveIdxRef.current,
+                        sideToMove
+                    );
+                }
             }
         };
 
@@ -851,6 +866,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         };
 
         const handleAnalysisHover = (event: MouseEvent) => {
+            if (!showRecommendedMoves) return;
             const canvas = canvasRef.current;
             if (!canvas) return;
 

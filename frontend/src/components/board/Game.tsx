@@ -7,6 +7,7 @@ import { ANALYSIS_RIGHT_PANEL_WIDTH } from "@/constants";
 import { ANIMATION_MS } from "@/constants";
 import {
     type AnalysisConfig,
+    type AiViewSettings,
     type GameData,
     type GameSource,
     type GameState,
@@ -171,6 +172,11 @@ const Game = ({
         onAnalyzeCurrentMove: onAnalyzeCurrentMove,
         onAnalyzeAllMoves: onAnalyzeAllMoves,
         onPassMove: handleBoardPassMove,
+        aiView: gameState.aiView,
+        onAiViewChange: (updates: Partial<AiViewSettings>) =>
+            updateGame({
+                aiView: { ...gameState.aiView, ...updates },
+            }),
     };
 
     const winRateProps = {
@@ -336,6 +342,7 @@ const Game = ({
                             currentMoveIndex: move,
                         })
                     }
+                    showRecommendedMoves={gameState.aiView.showRecommendedMoves}
                     onSourceChange={(source: GameSource) =>
                         updateGame({
                             source: source,
@@ -376,7 +383,9 @@ const Game = ({
                     }}
                 >
                     <Controls {...controlsProps} />
-                    <WinRate {...winRateProps} />
+                    {gameState.aiView.showWinrateGraph && (
+                        <WinRate {...winRateProps} />
+                    )}
                 </Box>
             </Box>
 
@@ -414,15 +423,17 @@ const Game = ({
                 />
 
                 {/* 2. Win Rate */}
-                <Box
-                    sx={{
-                        borderBottom: 1,
-                        borderColor: "divider",
-                        flexShrink: 0,
-                    }}
-                >
-                    <WinRate {...winRateProps} />
-                </Box>
+                {gameState.aiView.showWinrateGraph && (
+                    <Box
+                        sx={{
+                            borderBottom: 1,
+                            borderColor: "divider",
+                            flexShrink: 0,
+                        }}
+                    >
+                        <WinRate {...winRateProps} />
+                    </Box>
+                )}
 
                 {/* 3. Settings header */}
                 <Box

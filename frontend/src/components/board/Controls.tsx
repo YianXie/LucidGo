@@ -8,12 +8,19 @@ import SkipNextIcon from "@mui/icons-material/SkipNext";
 import SkipPreviousIcon from "@mui/icons-material/SkipPrevious";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
+import ListItemText from "@mui/material/ListItemText";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
-import { toast } from "react-toastify";
+import { useState } from "react";
+
+import { DEFAULT_AI_VIEW } from "@/utils/board";
+import type { AiViewSettings } from "@/types/game";
 
 import ControlMoveButton from "./ControlMoveButton";
 
@@ -25,6 +32,8 @@ const Controls = ({
     currentMoveIndex,
     onMoveChange,
     onPassMove,
+    aiView = DEFAULT_AI_VIEW,
+    onAiViewChange,
     sx: sxOverride,
 }: {
     maxMove: number;
@@ -32,9 +41,18 @@ const Controls = ({
     currentMoveIndex: number | null;
     onMoveChange: (amount: number) => void;
     onPassMove: () => void;
+    aiView?: AiViewSettings;
+    onAiViewChange?: (updates: Partial<AiViewSettings>) => void;
     sx?: SxProps<Theme>;
 }) => {
     const moveIndex = currentMoveIndex ?? 0;
+    const [aiToolsAnchor, setAiToolsAnchor] = useState<HTMLElement | null>(
+        null
+    );
+
+    const toggleAiView = (key: keyof AiViewSettings) => {
+        onAiViewChange?.({ [key]: !aiView[key] });
+    };
 
     return (
         <Paper
@@ -63,17 +81,71 @@ const Controls = ({
                 >
                     <span>
                         <IconButton
-                            aria-label="Analyze with AI"
+                            aria-label="AI analysis tools"
+                            aria-haspopup="true"
+                            aria-expanded={Boolean(aiToolsAnchor)}
                             size="small"
-                            disabled={live}
-                            onClick={() => {
-                                toast.info("WIP");
-                            }}
+                            disabled={live || !onAiViewChange}
+                            onClick={(event) =>
+                                setAiToolsAnchor(event.currentTarget)
+                            }
                         >
                             <HandymanIcon />
                         </IconButton>
                     </span>
                 </Tooltip>
+                <Menu
+                    anchorEl={aiToolsAnchor}
+                    open={Boolean(aiToolsAnchor)}
+                    onClose={() => setAiToolsAnchor(null)}
+                    anchorOrigin={{
+                        vertical: "top",
+                        horizontal: "left",
+                    }}
+                    transformOrigin={{
+                        vertical: "bottom",
+                        horizontal: "left",
+                    }}
+                    slotProps={{
+                        list: {
+                            dense: true,
+                            sx: { minWidth: 280, py: 0.5 },
+                        },
+                    }}
+                >
+                    <MenuItem
+                        onClick={() => toggleAiView("showRecommendedMoves")}
+                        sx={{ pr: 1 }}
+                    >
+                        <ListItemText primary="Display recommended moves" />
+                        <Switch
+                            edge="end"
+                            size="small"
+                            checked={aiView.showRecommendedMoves}
+                            tabIndex={-1}
+                            sx={{ pointerEvents: "none" }}
+                            inputProps={{
+                                "aria-label": "Display recommended moves",
+                            }}
+                        />
+                    </MenuItem>
+                    <MenuItem
+                        onClick={() => toggleAiView("showWinrateGraph")}
+                        sx={{ pr: 1 }}
+                    >
+                        <ListItemText primary="Display winrate graph" />
+                        <Switch
+                            edge="end"
+                            size="small"
+                            checked={aiView.showWinrateGraph}
+                            tabIndex={-1}
+                            sx={{ pointerEvents: "none" }}
+                            inputProps={{
+                                "aria-label": "Display winrate graph",
+                            }}
+                        />
+                    </MenuItem>
+                </Menu>
             </Box>
 
             <Stack direction="row" spacing={0.5} sx={{ ml: "auto" }}>

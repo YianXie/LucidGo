@@ -40,6 +40,12 @@ export interface GameData {
     winner?: string;
 }
 
+/** Per-board UI toggles for AI analysis overlays and charts. */
+export interface AiViewSettings {
+    showRecommendedMoves: boolean;
+    showWinrateGraph: boolean;
+}
+
 export interface GameState {
     name: string | null;
     file: File | null;
@@ -55,6 +61,7 @@ export interface GameState {
     loadedValue: number | null;
     analysisConfig: AnalysisConfig;
     draftAnalysisConfig: AnalysisConfig;
+    aiView: AiViewSettings;
 }
 
 export interface UserSettings {
