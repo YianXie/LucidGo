@@ -22,9 +22,12 @@ import {
     type AnalysisConfig,
     type AnalysisResult,
     type GameData,
+    type HistoryAnalysisSession,
     type HistoryEntry,
+    type WinratePoint,
     type WinrateResult,
 } from "@/types/game";
+import { winrateFromResults, withAnalysisAt } from "@/utils/analysis";
 import { DEFAULT_AI_VIEW } from "@/utils/board";
 import {
     buildAnalysisRequest,
@@ -49,7 +52,7 @@ type CompareLane = {
     name: string;
     color: string;
     analysisData: (AnalysisResult | null)[] | null;
-    winrate: { black: number; white: number }[];
+    winrate: (WinratePoint | null)[];
     analysisConfig: AnalysisConfig;
     draftAnalysisConfig: AnalysisConfig;
     loading: boolean;
@@ -106,26 +109,37 @@ const Compare = () => {
                     return;
                 }
 
+                // The game detail endpoint lists sessions without their
+                // results, so fetch each game's latest session in full.
+                const latestSessions = await Promise.all(
+                    entries.map((entry) => {
+                        const latest = entry.analysis_sessions[0];
+                        if (!latest) return Promise.resolve(null);
+                        return api
+                            .get<HistoryAnalysisSession>(
+                                `${GAMES_URL}${entry.id}/analyses/${latest.id}/`
+                            )
+                            .then((r) => r.data)
+                            .catch((error) => {
+                                console.error(
+                                    "Failed to load analysis session:",
+                                    error
+                                );
+                                return null;
+                            });
+                    })
+                );
+                if (cancelled) return;
+
                 const fallbackConfig = userSettings.analysis_config;
                 const initialLanes: CompareLane[] = entries.map(
                     (entry, idx) => {
-                        const latestSession = entry.analysis_sessions[0];
+                        const latestSession = latestSessions[idx];
                         const config = latestSession
                             ? structuredClone(latestSession.analysis_config)
                             : structuredClone(fallbackConfig);
                         const results = latestSession?.results ?? null;
-                        const winrate = results
-                            ? results
-                                  .map((r) => r?.stats?.winrate)
-                                  .filter(
-                                      (
-                                          w
-                                      ): w is {
-                                          black: number;
-                                          white: number;
-                                      } => w !== undefined && w !== null
-                                  )
-                            : [];
+                        const winrate = winrateFromResults(results);
                         return {
                             gameID: entry.id,
                             name: entry.name || `Board ${idx + 1}`,
@@ -253,11 +267,11 @@ const Compare = () => {
 
         const result = await analyzeMoveForLane(laneIndex, currentMoveIndex);
         const totalMoves = gameData.moves.length;
-        const existing =
-            lane.analysisData ??
-            Array.from({ length: totalMoves + 1 }, () => null);
-        const next = existing.map((data, i) =>
-            i === currentMoveIndex ? result : data
+        const next = withAnalysisAt(
+            lane.analysisData,
+            totalMoves,
+            currentMoveIndex,
+            result
         );
 
         updateLane(laneIndex, { analysisData: next, loading: false });
@@ -270,12 +284,10 @@ const Compare = () => {
         updateLane(laneIndex, { loading: true, loadedValue: null });
 
         const denom = Math.max(gameData.moves.length, 1);
-        const analysisResults: AnalysisResult[] = [];
+        // Keep null slots for failed positions so indices stay aligned.
+        const analysisResults: (AnalysisResult | null)[] = [];
         for (let i = 0; i <= gameData.moves.length; i++) {
-            const analysisResult = await analyzeMoveForLane(laneIndex, i);
-            if (analysisResult) {
-                analysisResults.push(analysisResult);
-            }
+            analysisResults.push(await analyzeMoveForLane(laneIndex, i));
             updateLane(laneIndex, {
                 loadedValue: (100 / denom) * i,
             });
@@ -284,7 +296,7 @@ const Compare = () => {
         updateLane(laneIndex, {
             loadedValue: null,
             analysisData: analysisResults,
-            winrate: analysisResults.map((r) => r.stats.winrate),
+            winrate: winrateFromResults(analysisResults),
             loading: false,
         });
     };

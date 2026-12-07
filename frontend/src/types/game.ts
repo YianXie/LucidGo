@@ -42,6 +42,9 @@ export interface GameData {
     winner?: string;
 }
 
+/** Black/white win probability in percent. */
+export type WinratePoint = { black: number; white: number };
+
 /** Per-board UI toggles for AI analysis overlays and charts. */
 export interface AiViewSettings {
     showRecommendedMoves: boolean;
@@ -57,7 +60,8 @@ export interface GameState {
     sgfContent: string;
     gameData: GameData | null;
     analysisData: (AnalysisResult | null)[] | null;
-    winrate: { black: number; white: number }[];
+    /** Per-position winrate; null where that position has no analysis. */
+    winrate: (WinratePoint | null)[];
     currentMoveIndex: number | null;
     loading: boolean;
     source: GameSource;
