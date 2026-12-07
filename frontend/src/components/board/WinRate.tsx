@@ -35,7 +35,8 @@ const WinRate = ({
     setMove,
     currentMove,
 }: {
-    data: { black: number; white: number }[] | null | undefined;
+    /** One entry per position; null where that position was not analyzed. */
+    data: ({ black: number; white: number } | null)[] | null | undefined;
     setMove: (n: number) => void;
     currentMove: number;
 }) => {
@@ -55,7 +56,7 @@ const WinRate = ({
     const leaders = useMemo(() => {
         const result = data
             ? data.map((rate) =>
-                  rate.black >= rate.white
+                  !rate || rate.black >= rate.white
                       ? ("black" as const)
                       : ("white" as const)
               )
@@ -189,6 +190,9 @@ const WinRate = ({
                     for (let i = 0; i < points.length - 1; i++) {
                         const p0 = points[i]!;
                         const p1 = points[i + 1]!;
+                        // Unanalyzed positions have no y value to fill to.
+                        if (!Number.isFinite(p0.y) || !Number.isFinite(p1.y))
+                            continue;
                         const leader = leaders[i] ?? "black";
 
                         ctx.save();
@@ -296,7 +300,7 @@ const WinRate = ({
         }
 
         const leadingRates = data.map((rate) =>
-            Math.max(rate.black, rate.white)
+            rate ? Math.max(rate.black, rate.white) : null
         );
 
         return {
@@ -309,6 +313,7 @@ const WinRate = ({
                     borderWidth: 2,
                     tension: 0.2,
                     pointRadius: 0,
+                    spanGaps: true,
                     segment: {
                         borderColor: (ctx: ScriptableLineSegmentContext) => {
                             const idx = ctx.p0DataIndex;
