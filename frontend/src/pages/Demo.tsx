@@ -1,4 +1,4 @@
-import api from "@/api";
+import { postWithRateLimitRetry } from "@/api";
 import AnalysisActionButtons from "@/components/board/AnalysisActionButtons";
 import Game from "@/components/board/Game";
 import { type GameBoardHandle } from "@/components/board/GameBoard";
@@ -18,12 +18,18 @@ import {
     type GameState,
     WinrateResult,
 } from "@/types/game";
-import { winrateFromResults, withAnalysisAt } from "@/utils/analysis";
+import {
+    winrateByPosition,
+    winrateFromResults,
+    withAnalysisAt,
+} from "@/utils/analysis";
+import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { defaultBoard as createDefaultBoard } from "@/utils/board";
 import {
     buildAnalysisRequest,
     buildWinrateRequest,
 } from "@/utils/buildAnalysisRequest";
+import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
 import Box from "@mui/material/Box";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
@@ -87,13 +93,15 @@ const Demo = () => {
                 toPlay
             );
             try {
-                const { data } = await api.post<AnalysisResult>(
+                const { data } = await postWithRateLimitRetry<AnalysisResult>(
                     POST_ANALYSIS_URL,
                     request
                 );
                 return data;
             } catch (error) {
-                toast.error(`Error analyzing move ${moveIndex + 1}`);
+                toast.error(
+                    `Error analyzing move ${moveIndex + 1}: ${getErrorMessage(error)}`
+                );
                 console.error(`Error analyzing move ${moveIndex + 1}:`, error);
             }
             return null;
@@ -117,13 +125,21 @@ const Demo = () => {
 
             const request = buildWinrateRequest(pastMoves, config);
             try {
-                const { data } = await api.post<WinrateResult>(
+                const { data } = await postWithRateLimitRetry<WinrateResult>(
                     POST_WINRATE_URL,
                     request
                 );
-                updateGame(gameIndex, { winrate: data.winrate });
+                updateGame(gameIndex, {
+                    winrate: winrateByPosition(
+                        data.winrate,
+                        gameData.moves,
+                        gameData.setup_stones
+                    ),
+                });
             } catch (error) {
-                toast.error(`Error generating winrate`);
+                toast.error(
+                    `Error generating winrate: ${getErrorMessage(error)}`
+                );
                 console.error(`Error generating winrate:`, error);
             } finally {
                 updateGame(gameIndex, { loading: false });
@@ -198,8 +214,13 @@ const Demo = () => {
     };
 
     const onSaveAnalysisSettings = (gameIndex: number) => {
-        const next = structuredClone(games[gameIndex].draftAnalysisConfig);
-        updateGame(gameIndex, { analysisConfig: next });
+        const next = sanitizeAnalysisConfig(
+            games[gameIndex].draftAnalysisConfig
+        );
+        updateGame(gameIndex, {
+            analysisConfig: next,
+            draftAnalysisConfig: structuredClone(next),
+        });
         toast.success("Configuration updated");
     };
 

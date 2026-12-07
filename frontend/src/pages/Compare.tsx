@@ -1,4 +1,4 @@
-import api from "@/api";
+import api, { postWithRateLimitRetry } from "@/api";
 import CompareLegend from "@/components/board/CompareLegend";
 import CompareSidebar, {
     type CompareSidebarLane,
@@ -28,13 +28,19 @@ import {
     type WinratePoint,
     type WinrateResult,
 } from "@/types/game";
-import { winrateFromResults, withAnalysisAt } from "@/utils/analysis";
+import {
+    winrateByPosition,
+    winrateFromResults,
+    withAnalysisAt,
+} from "@/utils/analysis";
+import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { DEFAULT_AI_VIEW } from "@/utils/board";
 import {
     buildAnalysisRequest,
     buildWinrateRequest,
 } from "@/utils/buildAnalysisRequest";
 import { MAX_COMPARE_LANES, compareColorAt } from "@/utils/compareColors";
+import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
 import TuneIcon from "@mui/icons-material/Tune";
 import Box from "@mui/material/Box";
@@ -213,14 +219,14 @@ const Compare = () => {
             toPlay
         );
         try {
-            const { data } = await api.post<AnalysisResult>(
+            const { data } = await postWithRateLimitRetry<AnalysisResult>(
                 POST_ANALYSIS_URL,
                 request
             );
             return data;
         } catch (error) {
             toast.error(
-                `Error analyzing move ${moveIndex + 1} on lane "${lane.name}"`
+                `Error analyzing move ${moveIndex + 1} on lane "${lane.name}": ${getErrorMessage(error)}`
             );
             console.error(
                 `Error analyzing move ${moveIndex + 1} on lane "${lane.name}":`,
@@ -244,13 +250,21 @@ const Compare = () => {
 
         const request = buildWinrateRequest(pastMoves, lane.analysisConfig);
         try {
-            const { data } = await api.post<WinrateResult>(
+            const { data } = await postWithRateLimitRetry<WinrateResult>(
                 POST_WINRATE_URL,
                 request
             );
-            updateLane(laneIndex, { winrate: data.winrate });
+            updateLane(laneIndex, {
+                winrate: winrateByPosition(
+                    data.winrate,
+                    gameData.moves,
+                    gameData.setup_stones
+                ),
+            });
         } catch (error) {
-            toast.error(`Error generating winrate for lane "${lane.name}"`);
+            toast.error(
+                `Error generating winrate for lane "${lane.name}": ${getErrorMessage(error)}`
+            );
             console.error(
                 `Error generating winrate for lane "${lane.name}":`,
                 error
@@ -348,8 +362,10 @@ const Compare = () => {
     const onSaveAnalysisSettings = (laneIndex: number) => {
         const lane = lanes[laneIndex];
         if (!lane) return;
+        const next = sanitizeAnalysisConfig(lane.draftAnalysisConfig);
         updateLane(laneIndex, {
-            analysisConfig: structuredClone(lane.draftAnalysisConfig),
+            analysisConfig: next,
+            draftAnalysisConfig: structuredClone(next),
         });
         toast.success(`Configuration updated for "${lane.name}"`);
     };

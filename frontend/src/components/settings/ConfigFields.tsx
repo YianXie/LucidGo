@@ -52,6 +52,8 @@ const ConfigTextField = ({
     onChange,
     inputProps,
     tooltip,
+    error,
+    helperText,
 }: {
     label: string;
     value: string | number;
@@ -59,6 +61,8 @@ const ConfigTextField = ({
     onChange: (value: string) => void;
     inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
     tooltip?: string;
+    error?: boolean;
+    helperText?: string;
 }) => {
     return (
         <Box sx={fieldRowSx}>
@@ -67,6 +71,8 @@ const ConfigTextField = ({
                 variant="standard"
                 type={type}
                 value={value}
+                error={error}
+                helperText={helperText}
                 slotProps={{
                     htmlInput: inputProps ? { ...inputProps } : undefined,
                 }}

@@ -1,3 +1,5 @@
+import logging
+
 import httpx
 from django.conf import settings
 from django.db.models import Count, Max
@@ -7,6 +9,7 @@ from rest_framework.permissions import AllowAny  # type: ignore
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request  # type: ignore
 from rest_framework.response import Response  # type: ignore
+from rest_framework.throttling import ScopedRateThrottle  # type: ignore
 from rest_framework.views import APIView  # type: ignore
 from sgfmill import sgf  # type: ignore
 
@@ -15,6 +18,16 @@ from .serializers import (AnalysisSessionCreateSerializer,
                           AnalysisSessionDetailSerializer,
                           GameCreateSerializer, GameDetailSerializer,
                           GameListSerializer)
+
+logger = logging.getLogger(__name__)
+
+# Header LucidTree checks against its LUCIDTREE_SERVICE_KEY to exempt this
+# backend from its per-IP rate limit (all our users share one IP there).
+SERVICE_KEY_HEADER = "X-LucidTree-Service-Key"
+
+# LucidTree replies that are about the request itself, so the browser gets
+# LucidTree's status and message. Anything else non-2xx is our problem: 502.
+RELAYED_CLIENT_ERRORS = {400, 429}
 
 # Reusable HTTP client to avoid connection overhead
 _http_client = None
@@ -36,6 +49,70 @@ def close_http_client() -> None:
         _http_client = None
 
 
+def forward_to_lucidtree(path: str, data: object) -> Response:
+    """
+    POST `data` to LucidTree and turn its reply into our response.
+
+    A 400 (rejected input) or 429 (rate limited) is passed through with
+    LucidTree's own message and Retry-After header, so the user can see
+    what to change or how long to wait. Network errors, timeouts, LucidTree
+    server errors and unreadable replies become a 502 or 504 with a generic
+    message; the details go to the log, not to the browser.
+    """
+    headers = {}
+    if settings.LUCIDTREE_SERVICE_KEY:
+        headers[SERVICE_KEY_HEADER] = settings.LUCIDTREE_SERVICE_KEY
+    try:
+        http_response = get_http_client().post(
+            f"{settings.API_ENDPOINT}{path}", json=data, headers=headers
+        )
+    except httpx.TimeoutException:
+        logger.warning("LucidTree timed out on %s", path)
+        return Response(
+            {"detail": "The analysis server took too long to respond."},
+            status=status.HTTP_504_GATEWAY_TIMEOUT,
+        )
+    except httpx.HTTPError:
+        logger.exception("Could not reach LucidTree for %s", path)
+        return Response(
+            {"detail": "Could not reach the analysis server."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+
+    if http_response.status_code in RELAYED_CLIENT_ERRORS:
+        try:
+            body = http_response.json()
+        except ValueError:
+            body = {
+                "detail": "The analysis server rejected the request "
+                f"({http_response.status_code})."
+            }
+        response = Response(body, status=http_response.status_code)
+        retry_after = http_response.headers.get("Retry-After")
+        if retry_after is not None:
+            response["Retry-After"] = retry_after
+        return response
+
+    if not http_response.is_success:
+        logger.error(
+            "LucidTree returned HTTP %s for %s", http_response.status_code, path
+        )
+        return Response(
+            {"detail": "The analysis server failed to process the request."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+
+    try:
+        payload = http_response.json()
+    except ValueError:
+        logger.error("LucidTree returned a non-JSON reply for %s", path)
+        return Response(
+            {"detail": "The analysis server returned an invalid response."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+    return Response(payload, status=status.HTTP_200_OK)
+
+
 class HealthView(APIView):
     permission_classes = [AllowAny]
 
@@ -48,6 +125,8 @@ class HealthView(APIView):
 
 class AnalyzeView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "analyze"
 
     def post(self, request: Request) -> Response:
         if not request.data:
@@ -55,57 +134,20 @@ class AnalyzeView(APIView):
                 {"error": "No data provided"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        try:
-            client = get_http_client()
-            http_response = client.post(
-                f"{settings.API_ENDPOINT}/api/analyze/",
-                json=request.data,
-            )
-            http_response.raise_for_status()
-            response = http_response.json()
-        except httpx.HTTPError as e:
-            return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
-        except ValueError:
-            return Response(
-                {"error": "LucidTree returned an invalid response"},
-                status=status.HTTP_502_BAD_GATEWAY,
-            )
-
-        return Response(
-            response,
-            status=status.HTTP_200_OK,
-        )
+        return forward_to_lucidtree("/api/analyze/", request.data)
 
 
 class WinrateView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "winrate"
 
     def post(self, request: Request) -> Response:
         if not request.data:
             return Response(
                 {"error": "No data provided"}, status=status.HTTP_400_BAD_REQUEST
             )
-
-        try:
-            client = get_http_client()
-            http_response = client.post(
-                f"{settings.API_ENDPOINT}/api/winrate/", json=request.data
-            )
-            http_response.raise_for_status()
-            response = http_response.json()
-        except httpx.HTTPError as e:
-            return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
-        except ValueError:
-            return Response(
-                {"error": "LucidTree returned an invalid response"},
-                status=status.HTTP_502_BAD_GATEWAY,
-            )
-
-        return Response(
-            response,
-            status=status.HTTP_200_OK,
-        )
+        return forward_to_lucidtree("/api/winrate/", request.data)
 
 
 class GetGameDataView(APIView):
