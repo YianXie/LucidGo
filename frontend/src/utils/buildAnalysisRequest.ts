@@ -44,6 +44,32 @@ export const buildAnalysisRequest = (
     return request;
 };
 
+/**
+ * Request for Play with AI's next move. It reads only the top move, so ask
+ * LucidTree for nothing else: prediction graphs alone add one search per
+ * follow-up move, which can run MCTS or minimax into LucidTree's time budget.
+ */
+export const buildAIMoveRequest = (
+    analysisConfig: AnalysisConfig,
+    moves: [string, string][],
+    toPlay: string
+) =>
+    buildAnalysisRequest(
+        {
+            ...analysisConfig,
+            output: {
+                ...analysisConfig.output,
+                include_top_moves: 1,
+                include_policy: false,
+                include_winrate: false,
+                include_visits: false,
+                include_prediction_graphs: false,
+            },
+        },
+        moves,
+        toPlay
+    );
+
 export const buildWinrateRequest = (
     moves: [string, string][],
     analysisConfig: AnalysisConfig

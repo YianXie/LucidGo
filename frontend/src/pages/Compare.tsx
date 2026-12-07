@@ -8,6 +8,7 @@ import GameBoard, {
     type AnalysisOverlay,
     type GameBoardHandle,
 } from "@/components/board/GameBoard";
+import SearchCutShortNote from "@/components/board/SearchCutShortNote";
 import WinRate from "@/components/board/WinRate";
 import {
     ANALYSIS_RIGHT_PANEL_WIDTH,
@@ -535,6 +536,16 @@ const Compare = () => {
                             onFileChange={() => {}}
                             showRecommendedMoves={aiView.showRecommendedMoves}
                         />
+                        {aiView.showRecommendedMoves && (
+                            <SearchCutShortNote
+                                results={lanes.map((lane) => ({
+                                    label: lane.name,
+                                    result: lane.analysisData?.[
+                                        currentMoveIndex
+                                    ],
+                                }))}
+                            />
+                        )}
 
                         {/* Mobile: shared controls + winrate below the board */}
                         <Box sx={{ display: { xs: "block", md: "none" } }}>
