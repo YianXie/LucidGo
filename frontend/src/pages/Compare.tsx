@@ -26,7 +26,6 @@ import {
     type HistoryEntry,
     type WinratePoint,
     type WinrateResult,
-    isValidMove,
 } from "@/types/game";
 import { winrateFromResults, withAnalysisAt } from "@/utils/analysis";
 import { DEFAULT_AI_VIEW } from "@/utils/board";
@@ -35,7 +34,7 @@ import {
     buildWinrateRequest,
 } from "@/utils/buildAnalysisRequest";
 import { MAX_COMPARE_LANES, compareColorAt } from "@/utils/compareColors";
-import { toGTPFormat } from "@/utils/coordinates";
+import { sideToMove, toGtpMoves } from "@/utils/moves";
 import TuneIcon from "@mui/icons-material/Tune";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
@@ -192,19 +191,16 @@ const Compare = () => {
         const lane = lanes[laneIndex];
         if (!lane || !gameData) return null;
 
-        const pastMoves: [string, string][] = [];
-        for (let i = 0; i < moveIndex; i++) {
-            const move = gameData.moves[i];
-            if (!isValidMove(move)) continue;
-            const [color, [row, col]] = move;
-            pastMoves.push([color, toGTPFormat(row, col)]);
-        }
-
-        const toPlay =
-            pastMoves.length > 0 &&
-            pastMoves[pastMoves.length - 1][0].toUpperCase() === "B"
-                ? "W"
-                : "B";
+        const pastMoves = toGtpMoves(
+            gameData.moves,
+            moveIndex,
+            gameData.setup_stones
+        );
+        const toPlay = sideToMove(
+            gameData.moves,
+            moveIndex,
+            gameData.setup_stones
+        );
 
         // Disable the prediction graph feature for better performance
         // Since the comparison page does not support prediction graph
@@ -239,12 +235,11 @@ const Compare = () => {
 
         updateLane(laneIndex, { loading: true, loadedValue: null });
 
-        const pastMoves: [string, string][] = [];
-        for (const move of gameData.moves) {
-            if (!isValidMove(move)) continue;
-            const [color, [row, col]] = move;
-            pastMoves.push([color, toGTPFormat(row, col)]);
-        }
+        const pastMoves = toGtpMoves(
+            gameData.moves,
+            gameData.moves.length,
+            gameData.setup_stones
+        );
 
         const request = buildWinrateRequest(pastMoves, lane.analysisConfig);
         try {

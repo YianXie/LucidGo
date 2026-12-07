@@ -13,11 +13,8 @@ import {
 } from "@/types/game";
 import { buildAnalysisRequest } from "@/utils/buildAnalysisRequest";
 import { getContrastColor } from "@/utils/compareColors";
-import {
-    parseGtpBoardPoint,
-    toGTPFormat,
-    toRowColFormat,
-} from "@/utils/coordinates";
+import { parseGtpBoardPoint, toRowColFormat } from "@/utils/coordinates";
+import { sideToMove, toGtpMoves } from "@/utils/moves";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import Link from "@mui/material/Link";
@@ -70,17 +67,7 @@ type GameBoardProps = {
     onMovesChange?: (moves: GameMove[]) => void;
 };
 
-/** Side to play at board position `moveIndex` (0 = empty board, Black moves first). */
-const sideToMoveAtMoveIndex = (
-    moveIndex: number,
-    moves: GameMove[]
-): "B" | "W" => {
-    if (moveIndex <= 0) return "B";
-    const prev = moves[moveIndex - 1];
-    const c = prev?.[0];
-    if (!c) return "B";
-    return c.toUpperCase() === "B" ? "W" : "B";
-};
+const NO_SETUP_STONES: GameMove[] = [];
 
 const formatSuggestedMoveWinrate = (
     winrate: { black: number; white: number },
@@ -142,6 +129,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         }, [gameData]);
 
         const replayMoves = live ? moves : (gameData?.moves ?? []);
+        const setupStones = gameData?.setup_stones ?? NO_SETUP_STONES;
 
         const onMoveChange = useCallback(
             (amount: number) => {
@@ -204,6 +192,11 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             hoveredTopMoveIdxRef.current = null;
             const cm = currentMoveIndex ?? 0;
             let g = Board.fromDimensions(boardSize);
+            for (const stone of setupStones) {
+                if (!isValidMove(stone)) continue;
+                const [color, [row, col]] = stone;
+                g.set([row, col], color.toUpperCase() === "B" ? 1 : -1);
+            }
             for (let i = 0; i < Math.min(cm, replayMoves.length); i++) {
                 const move = replayMoves[i];
                 if (!move || !isValidMove(move)) continue;
@@ -217,14 +210,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             }
             gameRef.current = g;
 
-            if (cm === 0) {
-                setToPlay("B");
-            } else {
-                const last = replayMoves[cm - 1];
-                if (last) {
-                    setToPlay(last[0].toUpperCase() === "B" ? "W" : "B");
-                }
-            }
+            setToPlay(sideToMove(replayMoves, cm, setupStones));
 
             if (!canvasRef.current) return;
             const canvasContext = canvasRef.current.getContext("2d");
@@ -717,14 +703,19 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             drawStones(canvasContext);
 
             const analysisIndex = currentMoveIndex ?? 0;
-            const sideToMove = sideToMoveAtMoveIndex(
+            const sideToMoveNow = sideToMove(
+                replayMoves,
                 analysisIndex,
-                replayMoves
+                setupStones
             );
 
             if (showRecommendedMoves) {
                 if (overlays.length === 1) {
-                    drawSingleOverlay(canvasContext, overlays[0], sideToMove);
+                    drawSingleOverlay(
+                        canvasContext,
+                        overlays[0],
+                        sideToMoveNow
+                    );
                 } else if (overlays.length > 1) {
                     drawMultiOverlays(canvasContext, overlays);
                 }
@@ -733,7 +724,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                     drawPredictionGraph(
                         canvasContext,
                         hoveredTopMoveIdxRef.current,
-                        sideToMove
+                        sideToMoveNow
                     );
                 }
             }
@@ -900,12 +891,11 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         ): Promise<AIMoveResult> => {
             if (!gameData) return { kind: "error" };
 
-            const gtpMoves: [string, string][] = [];
-            for (const move of movesForRequest) {
-                if (!isValidMove(move)) continue;
-                const [color, [row, col]] = move;
-                gtpMoves.push([color, toGTPFormat(row, col)]);
-            }
+            const gtpMoves = toGtpMoves(
+                movesForRequest,
+                movesForRequest.length,
+                setupStones
+            );
 
             const request = buildAnalysisRequest(
                 analysisConfig,
