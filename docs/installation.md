@@ -107,6 +107,10 @@ Alternatively, you may also run the make command directly:
 make run-all
 ```
 
+> macOS only. It opens three windows in iTerm2 if it is installed, otherwise in Terminal.app
+> (force one with `RUN_ALL_TERMINAL=iterm` or `RUN_ALL_TERMINAL=terminal`). It expects LucidTree
+> checked out next to LucidGo (`../LucidTree`); set `LUCIDTREE_DIR=/path/to/LucidTree` otherwise.
+
 > The frontend will be hosted on `http://localhost:5173`
 > The backend will be hosted on `http://localhost:8000`
 > The LucidTree will be hosted on `http://localhost:9000`

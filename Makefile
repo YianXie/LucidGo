@@ -11,7 +11,7 @@ help:
 	@echo "  format       - Format code"
 	@echo "  security     - Run security checks"
 	@echo "  ci-local     - Run all CI checks locally"
-	@echo "  run-all      - Run all servers (separate iTerm2 windows)"
+	@echo "  run-all      - Run all servers (separate terminal windows, macOS)"
 	@echo "  clean        - Clean up generated files"
 
 # Install dependencies
@@ -51,24 +51,9 @@ security:
 ci-local:
 	@./scripts/ci-local.sh
 
-# Run all servers in separate iTerm2 windows (macOS)
+# Run all servers in separate terminal windows (macOS; iTerm2 if installed, else Terminal.app)
 run-all:
-	@osascript \
-		-e 'tell application "iTerm"' \
-		-e 'activate' \
-		-e 'create window with default profile' \
-		-e 'tell current session of current window' \
-		-e 'write text "unset VIRTUAL_ENV VIRTUAL_ENV_PROMPT && cd \"$(CURDIR)/backend\" && uv run python manage.py runserver"' \
-		-e 'end tell' \
-		-e 'create window with default profile' \
-		-e 'tell current session of current window' \
-		-e 'write text "cd \"$(CURDIR)/frontend\" && npm run dev"' \
-		-e 'end tell' \
-		-e 'create window with default profile' \
-		-e 'tell current session of current window' \
-		-e 'write text "unset VIRTUAL_ENV VIRTUAL_ENV_PROMPT && cd \"$(HOME)/Projects/LucidTree\" && make runserver"' \
-		-e 'end tell' \
-		-e 'end tell'
+	@./scripts/run-all.sh
 
 # Clean up generated files
 clean:
