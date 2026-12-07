@@ -15,7 +15,6 @@ export const ANALYSIS_NUMBER_LIMITS: {
     };
 } = {
     general: { max_time_ms: { min: 0 }, temperature: { min: 0 } },
-    nn: { policy_softmax_temperature: { min: 0 } },
     mcts: {
         num_simulations: { min: 1, max: 5000, integer: true },
         c_puct: { min: 0.1 },

@@ -29,21 +29,6 @@ const AnalysisConfigFields = ({
         });
     };
 
-    const nnConfigContent = (
-        <ConfigSection title="Neural Network">
-            <ConfigTextField
-                label="Policy Softmax Temperature:"
-                type="number"
-                value={analysisConfig.nn.policy_softmax_temperature}
-                inputProps={{ min: 0, max: 1, step: 0.1 }}
-                tooltip="Adjusts the sharpness of the policy output before it's returned. Lower values (closer to 0) concentrate probability on the top moves; higher values spread it more evenly. `0.2` is the default — it makes the displayed policy easier to read without completely flattening it."
-                onChange={(v) =>
-                    patch("nn", { policy_softmax_temperature: Number(v) })
-                }
-            />
-        </ConfigSection>
-    );
-
     const mctsConfigContent = (
         <ConfigSection title="Monte Carlo Tree Search">
             <ConfigSlider
@@ -137,7 +122,6 @@ const AnalysisConfigFields = ({
     const algorithmContent: Partial<
         Record<AnalysisConfig["general"]["algorithm"], JSX.Element>
     > = {
-        nn: nnConfigContent,
         mcts: mctsConfigContent,
         minimax: minimaxConfigContent,
     };
@@ -192,7 +176,7 @@ const AnalysisConfigFields = ({
                         type="number"
                         value={analysisConfig.general.temperature}
                         inputProps={{ min: 0, max: 1, step: 0.1 }}
-                        tooltip="Controls how much randomness is applied when selecting moves. `0` means the AI always picks the highest-scoring option deterministically. Values above 0 introduce stochasticity — useful if you want to see varied candidate moves rather than always the same top choice."
+                        tooltip="Softmax temperature for the policy (move probability) numbers LucidTree returns. It never changes which moves are suggested or their order. Lower values concentrate probability on the top moves, higher values spread it out. `0` and `1` both mean unscaled."
                         onChange={(v) =>
                             patch("general", { temperature: Number(v) })
                         }

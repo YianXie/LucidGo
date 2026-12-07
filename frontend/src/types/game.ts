@@ -90,9 +90,8 @@ export interface AnalysisConfig {
         temperature: number;
         seed: string;
     };
-    nn: {
-        policy_softmax_temperature: number;
-    };
+    /** No settings of its own: LucidTree's network reads general.temperature. */
+    nn: Record<string, never>;
     mcts: {
         num_simulations: number;
         c_puct: number;
