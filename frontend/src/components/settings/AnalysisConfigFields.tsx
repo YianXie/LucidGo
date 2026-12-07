@@ -1,4 +1,5 @@
 import type { AnalysisConfig } from "@/types/game";
+import { MAX_SEED, isValidSeedText } from "@/utils/analysisConfig";
 import Box from "@mui/material/Box";
 
 import {
@@ -120,8 +121,8 @@ const AnalysisConfigFields = ({
                 label="Depth:"
                 type="number"
                 value={analysisConfig.minimax.depth}
-                inputProps={{ min: 1, max: 5, step: 1 }}
-                tooltip="How many half-moves (plies) the minimax search looks ahead. Each extra ply multiplies the search space, so keep this low (2–3) unless you're prepared to wait. On a 19x19 board, MiniMax without the neural network is quite weak — treat this as an educational comparison more than a practical analysis tool."
+                inputProps={{ min: 1, max: 3, step: 1 }}
+                tooltip="How many half-moves (plies) the minimax search looks ahead, from 1 to 3. Each extra ply multiplies the search space, so keep this low unless you're prepared to wait. On a 19x19 board, MiniMax without the neural network is quite weak — treat this as an educational comparison more than a practical analysis tool."
                 onChange={(v) => patch("minimax", { depth: Number(v) })}
             />
             <ConfigCheckbox
@@ -200,6 +201,12 @@ const AnalysisConfigFields = ({
                         label="Seed:"
                         type="text"
                         value={analysisConfig.general.seed}
+                        error={!isValidSeedText(analysisConfig.general.seed)}
+                        helperText={
+                            isValidSeedText(analysisConfig.general.seed)
+                                ? undefined
+                                : `Use a whole number from 0 to ${MAX_SEED}. Until then the seed is ignored.`
+                        }
                         tooltip="Random seed for the analysis. Leave it empty to get a different result each run. Set a fixed integer to make results reproducible."
                         onChange={(v) =>
                             patch("general", { seed: v as string })
