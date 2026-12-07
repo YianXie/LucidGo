@@ -23,7 +23,11 @@ import {
     type HistoryEntry,
     WinrateResult,
 } from "@/types/game";
-import { winrateFromResults, withAnalysisAt } from "@/utils/analysis";
+import {
+    winrateByPosition,
+    winrateFromResults,
+    withAnalysisAt,
+} from "@/utils/analysis";
 import { defaultBoard } from "@/utils/board";
 import {
     buildAnalysisRequest,
@@ -354,7 +358,13 @@ const Demo = () => {
                     POST_WINRATE_URL,
                     request
                 );
-                updateGame(gameIndex, { winrate: data.winrate });
+                updateGame(gameIndex, {
+                    winrate: winrateByPosition(
+                        data.winrate,
+                        gameData.moves,
+                        gameData.setup_stones
+                    ),
+                });
             } catch (error) {
                 toast.error(`Error analyzing board ${gameIndex + 1}`);
                 console.error(`Error analyzing board ${gameIndex + 1}:`, error);
