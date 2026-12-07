@@ -75,6 +75,35 @@ export const buildAIMoveRequest = (
         toPlay
     );
 
+/**
+ * Request for one self-play move. Like Play with AI it asks only for the top
+ * move, plus the position's win rate (one extra network evaluation, no
+ * search) for the self-play win rate graph. Rules and komi belong to the
+ * game, so both sides use the same ones whatever their own configs say.
+ */
+export const buildSelfPlayMoveRequest = (
+    analysisConfig: AnalysisConfig,
+    moves: [string, string][],
+    toPlay: string,
+    game: { rules: string; komi: number }
+) =>
+    buildAnalysisRequest(
+        {
+            ...analysisConfig,
+            general: { ...analysisConfig.general, ...game },
+            output: {
+                ...analysisConfig.output,
+                include_top_moves: 1,
+                include_policy: false,
+                include_winrate: true,
+                include_visits: false,
+                include_prediction_graphs: false,
+            },
+        },
+        moves,
+        toPlay
+    );
+
 export const buildWinrateRequest = (
     moves: [string, string][],
     analysisConfig: AnalysisConfig
