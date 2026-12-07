@@ -14,13 +14,10 @@ from rest_framework.views import APIView  # type: ignore
 from sgfmill import sgf  # type: ignore
 
 from .models import AnalysisSession, Game
-from .serializers import (
-    AnalysisSessionCreateSerializer,
-    AnalysisSessionDetailSerializer,
-    GameCreateSerializer,
-    GameDetailSerializer,
-    GameListSerializer,
-)
+from .serializers import (AnalysisSessionCreateSerializer,
+                          AnalysisSessionDetailSerializer,
+                          GameCreateSerializer, GameDetailSerializer,
+                          GameListSerializer)
 
 logger = logging.getLogger(__name__)
 
