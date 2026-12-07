@@ -2,7 +2,8 @@ import importlib
 from unittest.mock import patch
 
 import httpx
-from django.test import TestCase
+from django.core.cache import cache
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -84,6 +85,97 @@ class LucidTreeProxyTests(TestCase):
                     f"/api/{name}/", {"moves": []}, format="json"
                 )
             self.assertEqual(response.status_code, 502, name)
+
+
+def _reply(status_code, json=None, headers=None, text=None):
+    return httpx.Response(
+        status_code,
+        json=json,
+        text=text,
+        headers=headers,
+        request=httpx.Request("POST", "http://lucidtree.internal/api/analyze/"),
+    )
+
+
+@override_settings(API_ENDPOINT="http://lucidtree.internal")
+class LucidTreeErrorRelayTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+
+    def post(self, reply=None, side_effect=None, name="analyze"):
+        with patch("api.views.get_http_client") as get_client:
+            post = get_client.return_value.post
+            post.return_value = reply
+            post.side_effect = side_effect
+            response = self.client.post(f"/api/{name}/", {"moves": []}, format="json")
+        return response, post
+
+    def test_lucidtree_validation_error_is_passed_through(self):
+        body = {"params": ["depth must be between 1 and 3, got 5."]}
+        for name in ["analyze", "winrate"]:
+            response, _ = self.post(_reply(400, json=body), name=name)
+            self.assertEqual(response.status_code, 400, name)
+            self.assertEqual(response.json(), body, name)
+
+    def test_rate_limit_is_passed_through_with_retry_after(self):
+        reply = _reply(
+            429,
+            json={"detail": "Request was throttled."},
+            headers={"Retry-After": "17"},
+        )
+        response, _ = self.post(reply)
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response["Retry-After"], "17")
+        self.assertEqual(response.json(), {"detail": "Request was throttled."})
+
+    def test_server_error_becomes_generic_502_without_url(self):
+        response, _ = self.post(_reply(500, json={"detail": "boom"}))
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn("lucidtree.internal", response.content.decode())
+        self.assertIn("detail", response.json())
+
+    def test_unrelayed_client_error_becomes_502(self):
+        response, _ = self.post(_reply(404, text="not found"))
+        self.assertEqual(response.status_code, 502)
+
+    def test_timeout_becomes_504(self):
+        response, _ = self.post(side_effect=httpx.ReadTimeout("slow"))
+        self.assertEqual(response.status_code, 504)
+
+    def test_connection_error_becomes_502_without_url(self):
+        response, _ = self.post(
+            side_effect=httpx.ConnectError("failed to reach lucidtree.internal")
+        )
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn("lucidtree.internal", response.content.decode())
+
+    def test_success_is_returned_unchanged(self):
+        body = {"top_moves": [{"move": "D4"}], "algorithm": "nn", "stats": {}}
+        response, _ = self.post(_reply(200, json=body))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), body)
+
+    @override_settings(LUCIDTREE_SERVICE_KEY="s3cret")
+    def test_service_key_is_sent_when_configured(self):
+        _, post = self.post(_reply(200, json={}))
+        self.assertEqual(
+            post.call_args.kwargs["headers"], {"X-LucidTree-Service-Key": "s3cret"}
+        )
+
+    @override_settings(LUCIDTREE_SERVICE_KEY="")
+    def test_service_key_is_not_sent_when_unset(self):
+        _, post = self.post(_reply(200, json={}))
+        self.assertEqual(post.call_args.kwargs["headers"], {})
+
+    def test_proxy_is_rate_limited_per_client(self):
+        from rest_framework.settings import api_settings
+        from rest_framework.throttling import ScopedRateThrottle
+
+        rates = {**api_settings.DEFAULT_THROTTLE_RATES, "analyze": "2/min"}
+        with patch.object(ScopedRateThrottle, "THROTTLE_RATES", rates):
+            codes = [self.post(_reply(200, json={}))[0].status_code for _ in range(3)]
+        self.assertEqual(codes, [200, 200, 429])
 
 
 class StaleModelSessionMigrationTests(TestCase):
