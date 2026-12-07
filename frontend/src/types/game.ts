@@ -35,6 +35,8 @@ export interface HistoryEntry {
 export interface GameData {
     size: number | null;
     moves: GameMove[];
+    /** Stones placed before move 1 (e.g. handicap stones from AB/AW). */
+    setup_stones?: GameMove[];
     komi?: number;
     players?: { black: string; white: string };
     winner?: string;

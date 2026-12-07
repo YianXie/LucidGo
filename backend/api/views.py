@@ -118,6 +118,10 @@ class GetGameDataView(APIView):
             )
 
         moves = [node.get_move() for node in game.get_main_sequence()]
+        black_stones, white_stones, _ = game.get_root().get_setup_stones()
+        setup_stones = [("b", point) for point in sorted(black_stones)] + [
+            ("w", point) for point in sorted(white_stones)
+        ]
         game_size = game.get_size()
         game_komi = game.get_komi()
         black_player = game.get_player_name("b")
@@ -126,6 +130,7 @@ class GetGameDataView(APIView):
 
         game_data = {
             "moves": moves,
+            "setup_stones": setup_stones,
             "size": game_size if game_size else None,
             "komi": game_komi if game_komi else "Unknown",
             "players": {

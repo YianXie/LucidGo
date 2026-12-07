@@ -29,7 +29,7 @@ import {
     buildAnalysisRequest,
     buildWinrateRequest,
 } from "@/utils/buildAnalysisRequest";
-import { toGTPFormat } from "@/utils/coordinates";
+import { sideToMove, toGtpMoves } from "@/utils/moves";
 import CheckIcon from "@mui/icons-material/Check";
 import HistoryIcon from "@mui/icons-material/History";
 import Box from "@mui/material/Box";
@@ -275,19 +275,16 @@ const Demo = () => {
             const analysisConfig = games[gameIndex].analysisConfig;
             if (!gameData || !analysisConfig) return null;
 
-            const pastMoves: [string, string][] = [];
-            for (let i = 0; i < moveIndex; i++) {
-                const move = gameData.moves[i];
-                if (!isValidMove(move)) continue;
-                const [color, [row, col]] = move;
-                pastMoves.push([color, toGTPFormat(row, col)]);
-            }
-
-            const toPlay =
-                pastMoves.length > 0 &&
-                pastMoves[pastMoves.length - 1][0].toUpperCase() === "B"
-                    ? "W"
-                    : "B";
+            const pastMoves = toGtpMoves(
+                gameData.moves,
+                moveIndex,
+                gameData.setup_stones
+            );
+            const toPlay = sideToMove(
+                gameData.moves,
+                moveIndex,
+                gameData.setup_stones
+            );
 
             const request = buildAnalysisRequest(
                 analysisConfig,
@@ -323,12 +320,11 @@ const Demo = () => {
 
             updateGame(gameIndex, { loading: true, loadedValue: null });
 
-            const pastMoves: [string, string][] = [];
-            for (const move of gameData.moves) {
-                if (!isValidMove(move)) continue;
-                const [color, [row, col]] = move;
-                pastMoves.push([color, toGTPFormat(row, col)]);
-            }
+            const pastMoves = toGtpMoves(
+                gameData.moves,
+                gameData.moves.length,
+                gameData.setup_stones
+            );
 
             const request = buildWinrateRequest(pastMoves, config);
             try {
