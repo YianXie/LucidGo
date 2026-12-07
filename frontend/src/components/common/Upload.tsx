@@ -1,7 +1,7 @@
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 const Upload = ({
     setFile,
@@ -11,6 +11,9 @@ const Upload = ({
     accept: string;
 }) => {
     const [isDragging, setIsDragging] = useState(false);
+    // Unique per instance: several empty boards each render an Upload, and a
+    // shared id made every label open the first board's file input.
+    const inputId = useId();
 
     const handleDragOver = (e: React.DragEvent) => {
         e.preventDefault();
@@ -40,7 +43,7 @@ const Upload = ({
     return (
         <Paper
             component="label"
-            htmlFor="dropzone-file"
+            htmlFor={inputId}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
@@ -78,7 +81,7 @@ const Upload = ({
                 {accept} file
             </Typography>
             <input
-                id="dropzone-file"
+                id={inputId}
                 type="file"
                 accept={accept}
                 style={{ display: "none" }}
