@@ -371,6 +371,14 @@ const Game = ({
                         });
                     }}
                     onFileChange={(file) => updateGame({ file })}
+                    onMovesChange={(moves) =>
+                        // Keep gameData in sync with live play so the analysis
+                        // buttons see the moves actually on the board.
+                        gameState.gameData &&
+                        updateGame({
+                            gameData: { ...gameState.gameData, moves },
+                        })
+                    }
                 />
 
                 {/* Mobile: controls + winrate below board */}
