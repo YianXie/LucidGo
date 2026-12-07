@@ -12,7 +12,6 @@
         "test": "jest --verbose --passWithNoTests"
     },
     "dependencies": {
-        "@ax-crew/chartjs-mcp-server": "^3.2.1",
         "@emotion/react": "^11.14.0",
         "@emotion/styled": "^11.14.1",
         "@fontsource/roboto": "^5.2.6",
@@ -55,7 +54,13 @@
         "vite": "^7.1.2"
     },
     "overrides": {
-        "test-exclude": "^8.0.0",
-        "glob": "^13.0.6"
+        "test-exclude": {
+            ".": "^8.0.0",
+            "minimatch": "^11.0.10"
+        },
+        "glob": "^15.0.2",
+        "minimatch@3": {
+            "brace-expansion": "1.1.22"
+        }
     }
 }
