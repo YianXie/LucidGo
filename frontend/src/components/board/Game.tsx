@@ -1,6 +1,7 @@
 import AnalysisActionButtons from "@/components/board/AnalysisActionButtons";
 import Controls from "@/components/board/Controls";
 import GameBoard, { type GameBoardHandle } from "@/components/board/GameBoard";
+import SearchCutShortNote from "@/components/board/SearchCutShortNote";
 import WinRate from "@/components/board/WinRate";
 import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
 import { ANALYSIS_RIGHT_PANEL_WIDTH } from "@/constants";
@@ -378,6 +379,17 @@ const Game = ({
                         })
                     }
                 />
+                {gameState.aiView.showRecommendedMoves && (
+                    <SearchCutShortNote
+                        results={[
+                            {
+                                result: gameState.analysisData?.[
+                                    gameState.currentMoveIndex ?? 0
+                                ],
+                            },
+                        ]}
+                    />
+                )}
 
                 {/* Mobile: controls + winrate below board */}
                 <Box

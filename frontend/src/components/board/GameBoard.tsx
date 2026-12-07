@@ -11,7 +11,7 @@ import {
     type GameSource,
     isValidMove,
 } from "@/types/game";
-import { buildAnalysisRequest } from "@/utils/buildAnalysisRequest";
+import { buildAIMoveRequest } from "@/utils/buildAnalysisRequest";
 import { getContrastColor } from "@/utils/compareColors";
 import { parseGtpBoardPoint, toRowColFormat } from "@/utils/coordinates";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
@@ -897,7 +897,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 setupStones
             );
 
-            const request = buildAnalysisRequest(
+            const request = buildAIMoveRequest(
                 analysisConfig,
                 gtpMoves,
                 AIColor
