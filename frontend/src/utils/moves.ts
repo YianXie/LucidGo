@@ -24,13 +24,30 @@ export const sideToMove = (
 
 /**
  * Moves to send to LucidTree for the position after `upTo` moves: setup
- * (handicap) stones first, then the game moves, in GTP notation.
+ * (handicap) stones first, then the game moves, in GTP notation, with
+ * passes as "pass".
+ *
+ * Passes matter to LucidTree: a pass lifts the ko ban, so without it a
+ * player connecting a ko right after the opponent passed looks like an
+ * illegal recapture. But two passes in a row end the game there, and it
+ * rejects every later request, so only the first pass of a run is sent.
  */
 export const toGtpMoves = (
     moves: GameMove[],
     upTo: number = moves.length,
     setupStones: GameMove[] = []
-): [string, string][] =>
-    [...setupStones, ...moves.slice(0, upTo)]
-        .filter(isValidMove)
-        .map(([color, [row, col]]) => [color, toGTPFormat(row, col)]);
+): [string, string][] => {
+    const gtpMoves: [string, string][] = [];
+    let previousWasPass = false;
+    for (const move of [...setupStones, ...moves.slice(0, upTo)]) {
+        if (!isValidMove(move)) {
+            if (!previousWasPass) gtpMoves.push([move[0], "pass"]);
+            previousWasPass = true;
+            continue;
+        }
+        const [color, [row, col]] = move;
+        gtpMoves.push([color, toGTPFormat(row, col)]);
+        previousWasPass = false;
+    }
+    return gtpMoves;
+};

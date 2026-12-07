@@ -1,11 +1,15 @@
 import { FIELDS_TO_MERGE } from "@/constants";
 import { AnalysisConfig } from "@/types/game";
+import { parseSeed, sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 
 export const buildAnalysisRequest = (
-    analysisConfig: AnalysisConfig,
+    savedConfig: AnalysisConfig,
     moves: [string, string][],
     toPlay: string
 ) => {
+    // Configs saved before a limit was enforced (e.g. minimax depth 5) would
+    // otherwise be rejected by LucidTree on every request.
+    const analysisConfig = sanitizeAnalysisConfig(savedConfig);
     const request = {
         algo: analysisConfig.general.algorithm,
         rules: analysisConfig.general.rules,
@@ -23,11 +27,10 @@ export const buildAnalysisRequest = (
                             field as keyof typeof analysisConfig.general
                         ];
                     if (field === "seed") {
-                        const trimmed = String(val).trim();
-                        if (trimmed !== "") {
-                            const parsed = Number(trimmed);
-                            if (!isNaN(parsed)) acc[field] = parsed;
-                        }
+                        // An invalid seed is flagged in the settings form
+                        // and left out here, rather than failing the request.
+                        const seed = parseSeed(val as string);
+                        if (seed !== null) acc[field] = seed;
                     } else {
                         acc[field] = val as number;
                     }

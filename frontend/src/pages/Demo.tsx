@@ -23,6 +23,7 @@ import {
     winrateFromResults,
     withAnalysisAt,
 } from "@/utils/analysis";
+import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { defaultBoard as createDefaultBoard } from "@/utils/board";
 import {
     buildAnalysisRequest,
@@ -208,8 +209,13 @@ const Demo = () => {
     };
 
     const onSaveAnalysisSettings = (gameIndex: number) => {
-        const next = structuredClone(games[gameIndex].draftAnalysisConfig);
-        updateGame(gameIndex, { analysisConfig: next });
+        const next = sanitizeAnalysisConfig(
+            games[gameIndex].draftAnalysisConfig
+        );
+        updateGame(gameIndex, {
+            analysisConfig: next,
+            draftAnalysisConfig: structuredClone(next),
+        });
         toast.success("Configuration updated");
     };
 
