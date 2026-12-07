@@ -21,7 +21,14 @@ const App = () => {
                 <Route path="/" element={<Layout />}>
                     <Route index element={<Home />} />
                     <Route path="demo/" element={<Demo />} />
-                    <Route path="analyze/" element={<Analyze />} />
+                    <Route
+                        path="analyze/"
+                        element={
+                            <ProtectedRoute>
+                                <Analyze />
+                            </ProtectedRoute>
+                        }
+                    />
                     <Route path="docs/" element={<Docs />} />
                     <Route path="docs/:id/" element={<Docs />} />
                     <Route

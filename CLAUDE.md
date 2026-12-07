@@ -91,7 +91,7 @@ Two Django apps under `backend/`:
 
 ### Frontend Routes
 
-- `/demo/` — Ephemeral multi-board sandbox (protected); no game persistence unless manually saved
+- `/demo/` — Ephemeral multi-board sandbox (public, no login needed); no game persistence unless manually saved
 - `/analyze/` — Full game management: upload, navigate, analyze, select boards for comparison (protected); loads game via `?gameID=<uuid>` query param
 - `/compare?gameIDs=id1,id2,...` — Side-by-side multi-lane overlay board for 2–5 games (protected)
 - `/settings/` and `/settings/:id/` — Per-board analysis config editor (protected)
@@ -132,7 +132,7 @@ Go moves are stored internally as `[row, col]` pairs but the LucidTree API uses 
 
 - `SECRET_KEY` — Django secret key
 - `API_ENDPOINT` — LucidTree API base URL
-- `API_TIME_OUT` — HTTP timeout in seconds
+- `API_TIMEOUT` — HTTP timeout in seconds (default 30)
 - `ENVIRONMENT` — `development` | `production`
 
 **Frontend** (copy `.env.example` → `.env` or `.env.local`):

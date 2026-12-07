@@ -101,7 +101,7 @@ SECRET_KEY=""           # your Django secret_key, can be regenerated if needed
 
 # LucidTree API Configuration
 API_ENDPOINT=""        # URL of your LucidTree process
-API_TIMEOUT=300        # Timeout in seconds for API requests (default: 300)
+API_TIMEOUT=30         # Timeout in seconds for API requests (default: 30)
 ```
 
 Create a `.env` file in `frontend/`:
