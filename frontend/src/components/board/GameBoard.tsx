@@ -31,12 +31,19 @@ import {
     useRef,
     useState,
 } from "react";
+import { toast } from "react-toastify";
 
 export type GameBoardHandle = {
     handlePassMove: () => void;
 };
 
 type TopMoveEntry = AnalysisResult["top_moves"][number];
+
+type AIMoveResult =
+    | { kind: "move"; move: [string, [number, number]] }
+    | { kind: "pass" }
+    | { kind: "resign" }
+    | { kind: "error" };
 
 export type AnalysisOverlay = {
     analysisData: (AnalysisResult | null)[] | null;
@@ -114,8 +121,6 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         const [boardImageData, setBoardImageData] = useState<ImageData | null>(
             null
         );
-        const [scrollKeyIsPressed, setScrollKeyIsPressed] =
-            useState<boolean>(false);
         const [toPlay, setToPlay] = useState<"B" | "W">("B");
         toPlayRef.current = toPlay;
         const [moves, setMoves] = useState<GameMove[]>(gameData?.moves ?? []);
@@ -250,7 +255,9 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             if (live || !gameData) return;
 
             const handleWheel = (event: WheelEvent) => {
-                if (!scrollKeyIsPressed) return;
+                // Read the modifier from the event itself; tracking it via
+                // keydown/keyup got stuck "on" after releasing other keys.
+                if (!event.ctrlKey && !event.metaKey) return;
                 event.preventDefault();
                 if (event.deltaY > 0) onMoveChange(1);
                 else if (event.deltaY < 0) onMoveChange(-1);
@@ -262,7 +269,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             return () => {
                 canvas?.removeEventListener("wheel", handleWheel);
             };
-        }, [live, gameData, scrollKeyIsPressed, onMoveChange]);
+        }, [live, gameData, onMoveChange]);
 
         useEffect(() => {
             if (live || !gameData) return;
@@ -285,32 +292,6 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             return () => {
                 canvas?.removeEventListener("click", handleClick);
                 canvas?.removeEventListener("contextmenu", handleContextMenu);
-            };
-        }, [live, gameData, onMoveChange]);
-
-        useEffect(() => {
-            if (live || !gameData) return;
-
-            const handleKeyDown = (event: KeyboardEvent) => {
-                setScrollKeyIsPressed(
-                    event.key === "Meta" || event.key === "Control"
-                );
-            };
-
-            const handleKeyUp = (event: KeyboardEvent) => {
-                setScrollKeyIsPressed(
-                    !(event.key === "Meta" || event.key === "Control")
-                );
-            };
-
-            window.addEventListener("keydown", handleKeyDown, {
-                passive: true,
-            });
-            window.addEventListener("keyup", handleKeyUp, { passive: true });
-
-            return () => {
-                window.removeEventListener("keydown", handleKeyDown);
-                window.removeEventListener("keyup", handleKeyUp);
             };
         }, [live, gameData, onMoveChange]);
 
@@ -490,7 +471,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             }
         };
 
-        const tryPlayMove = (move: [string, [number, number]]) => {
+        const tryPlayMove = (move: [string, [number, number]]): boolean => {
             const [color, [row, col]] = move;
             const sign = color.toUpperCase() === "B" ? 1 : -1;
             const g = gameRef.current;
@@ -506,22 +487,40 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 void placeStoneSoundInstance.play();
 
                 if (color === userColor) {
-                    getAIMove(nextMoves)
-                        .then((aiMove) => {
-                            if (aiMove) {
-                                tryPlayMove(aiMove);
-                            }
-                        })
-                        .catch((error) => {
-                            console.error(
-                                "Error while getting AI move:",
-                                error
-                            );
-                        });
+                    requestAIMove(nextMoves);
                 }
-            } else {
-                console.error("Invalid move:", move);
+                return true;
             }
+            console.error("Invalid move:", move);
+            return false;
+        };
+
+        const setLiveMoves = (nextMoves: GameMove[]) => {
+            movesRef.current = nextMoves;
+            setMoves(nextMoves);
+            setCurrentMoveIndex(nextMoves.length);
+        };
+
+        /** Ask the AI for its reply. If it can't give a legal one, undo the
+         *  player's last move so the turn returns to them instead of the
+         *  board waiting forever on White. */
+        const requestAIMove = (movesForRequest: GameMove[]) => {
+            void getAIMove(movesForRequest).then((result) => {
+                if (result.kind === "move" && tryPlayMove(result.move)) return;
+                if (result.kind === "pass") {
+                    setLiveMoves([...movesRef.current, [AIColor, null]]);
+                    toast.info("The AI passed");
+                    return;
+                }
+                if (result.kind === "resign") {
+                    toast.info("The AI resigned");
+                    return;
+                }
+                setLiveMoves(movesRef.current.slice(0, -1));
+                toast.error(
+                    "The AI couldn't respond, so your last move was undone. Please try again."
+                );
+            });
         };
 
         const drawSingleOverlay = (
@@ -893,8 +892,8 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
 
         const getAIMove = async (
             movesForRequest: GameMove[]
-        ): Promise<[string, [number, number]] | null> => {
-            if (!gameData) return null;
+        ): Promise<AIMoveResult> => {
+            if (!gameData) return { kind: "error" };
 
             const gtpMoves: [string, string][] = [];
             for (const move of movesForRequest) {
@@ -913,11 +912,25 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                     POST_ANALYSIS_URL,
                     request
                 );
-                const [row, col] = toRowColFormat(data.top_moves[0].move);
-                return [AIColor, [row, col]];
+                const reply = data.top_moves?.[0]?.move?.trim();
+                if (!reply) return { kind: "error" };
+                if (reply.toLowerCase() === "pass") return { kind: "pass" };
+                if (reply.toLowerCase() === "resign") return { kind: "resign" };
+                const [row, col] = toRowColFormat(reply);
+                if (
+                    !Number.isInteger(row) ||
+                    !Number.isInteger(col) ||
+                    row < 0 ||
+                    col < 0 ||
+                    row >= boardSize ||
+                    col >= boardSize
+                ) {
+                    return { kind: "error" };
+                }
+                return { kind: "move", move: [AIColor, [row, col]] };
             } catch (error) {
                 console.error("Error while getting AI move:", error);
-                return null;
+                return { kind: "error" };
             }
         };
 
@@ -925,22 +938,8 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             if (toPlayRef.current !== userColor) return;
             const passMove: GameMove = [userColor, null];
             const nextMoves = [...movesRef.current, passMove];
-            movesRef.current = nextMoves;
-            setMoves(nextMoves);
-            setCurrentMoveIndex(nextMoves.length);
-
-            getAIMove(nextMoves)
-                .then((aiMove) => {
-                    if (aiMove) {
-                        tryPlayMove(aiMove);
-                    }
-                })
-                .catch((error) => {
-                    console.error(
-                        "Error while getting AI move after pass:",
-                        error
-                    );
-                });
+            setLiveMoves(nextMoves);
+            requestAIMove(nextMoves);
         };
 
         hoverRef.current = handleHover;
