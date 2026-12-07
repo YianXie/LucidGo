@@ -1,3 +1,4 @@
+import importlib
 from unittest.mock import patch
 
 import httpx
@@ -83,3 +84,33 @@ class LucidTreeProxyTests(TestCase):
                     f"/api/{name}/", {"moves": []}, format="json"
                 )
             self.assertEqual(response.status_code, 502, name)
+
+
+class StaleModelSessionMigrationTests(TestCase):
+    def test_migration_drops_latest_from_saved_session_configs(self) -> None:
+        from django.apps import apps
+        from django.contrib.auth import get_user_model
+
+        from .models import AnalysisSession, Game
+
+        migration = importlib.import_module("api.migrations.0005_remove_stale_nn_model")
+        user = get_user_model().objects.create_user(  # type: ignore
+            username="p@example.com", email="p@example.com", password="x"
+        )
+        game = Game.objects.create(user=user, source="file")
+        stale = AnalysisSession.objects.create(
+            game=game,
+            analysis_config={"general": {"algorithm": "nn"}, "nn": {"model": "latest"}},
+        )
+        other = AnalysisSession.objects.create(
+            game=game, analysis_config={"nn": {"model": "v2"}}
+        )
+
+        migration.forwards(apps, None)
+
+        stale.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(
+            stale.analysis_config, {"general": {"algorithm": "nn"}, "nn": {}}
+        )
+        self.assertEqual(other.analysis_config, {"nn": {"model": "v2"}})

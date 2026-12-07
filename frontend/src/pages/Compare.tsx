@@ -28,6 +28,7 @@ import {
     type WinrateResult,
 } from "@/types/game";
 import { winrateFromResults, withAnalysisAt } from "@/utils/analysis";
+import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { DEFAULT_AI_VIEW } from "@/utils/board";
 import {
     buildAnalysisRequest,
@@ -347,8 +348,10 @@ const Compare = () => {
     const onSaveAnalysisSettings = (laneIndex: number) => {
         const lane = lanes[laneIndex];
         if (!lane) return;
+        const next = sanitizeAnalysisConfig(lane.draftAnalysisConfig);
         updateLane(laneIndex, {
-            analysisConfig: structuredClone(lane.draftAnalysisConfig),
+            analysisConfig: next,
+            draftAnalysisConfig: structuredClone(next),
         });
         toast.success(`Configuration updated for "${lane.name}"`);
     };

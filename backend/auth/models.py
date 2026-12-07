@@ -17,7 +17,6 @@ DEFAULT_ANALYSIS_CONFIG = {
         "seed": "",
     },
     "nn": {
-        "model": "latest",
         "policy_softmax_temperature": 0.2,
     },
     "mcts": {
