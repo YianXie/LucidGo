@@ -66,6 +66,11 @@ class AnalyzeView(APIView):
             response = http_response.json()
         except httpx.HTTPError as e:
             return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
+        except ValueError:
+            return Response(
+                {"error": "LucidTree returned an invalid response"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
 
         return Response(
             response,
@@ -91,6 +96,11 @@ class WinrateView(APIView):
             response = http_response.json()
         except httpx.HTTPError as e:
             return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
+        except ValueError:
+            return Response(
+                {"error": "LucidTree returned an invalid response"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
 
         return Response(
             response,
@@ -109,6 +119,11 @@ class GetGameDataView(APIView):
             )
 
         data = request.data.get("sgf_file_data")
+        if not isinstance(data, str) or not data.strip():
+            return Response(
+                {"message": "sgf_file_data must be a non-empty string"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         try:
             game = sgf.Sgf_game.from_string(data)
         except ValueError as error:
@@ -117,13 +132,27 @@ class GetGameDataView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        moves = [node.get_move() for node in game.get_main_sequence()]
+        # Keep passes as (color, None); drop only nodes with no move at all
+        # (the root and any setup/comment-only nodes).
+        moves = [
+            move
+            for move in (node.get_move() for node in game.get_main_sequence())
+            if move[0] is not None
+        ]
         black_stones, white_stones, _ = game.get_root().get_setup_stones()
         setup_stones = [("b", point) for point in sorted(black_stones)] + [
             ("w", point) for point in sorted(white_stones)
         ]
         game_size = game.get_size()
-        game_komi = game.get_komi()
+        try:
+            game_komi = (
+                game.get_komi() if game.get_root().has_property("KM") else None
+            )
+        except ValueError as error:
+            return Response(
+                {"message": f"Invalid komi: {error}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         black_player = game.get_player_name("b")
         white_player = game.get_player_name("w")
         winner = game.get_winner()
@@ -132,7 +161,7 @@ class GetGameDataView(APIView):
             "moves": moves,
             "setup_stones": setup_stones,
             "size": game_size if game_size else None,
-            "komi": game_komi if game_komi else "Unknown",
+            "komi": game_komi,
             "players": {
                 "black": black_player if black_player else "Unknown",
                 "white": white_player if white_player else "Unknown",
