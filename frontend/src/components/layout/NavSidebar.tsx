@@ -7,6 +7,7 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
 import PersonIcon from "@mui/icons-material/Person";
 import SettingsIcon from "@mui/icons-material/Settings";
+import SmartToyIcon from "@mui/icons-material/SmartToy";
 import AppBar from "@mui/material/AppBar";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -49,6 +50,7 @@ const NavSidebar = () => {
             label: isAuthenticated ? "Analyze" : "Demo",
             path: analyzeLink,
         },
+        { icon: <SmartToyIcon />, label: "AI self-play", path: "/self-play" },
         { icon: <DescriptionIcon />, label: "Docs", path: "/docs" },
     ];
 

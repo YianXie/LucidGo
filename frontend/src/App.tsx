@@ -8,6 +8,7 @@ import Demo from "./pages/Demo";
 import Docs from "./pages/Docs";
 import Home from "./pages/Home";
 import NotFoundPage from "./pages/NotFoundPage";
+import SelfPlay from "./pages/SelfPlay";
 import Settings from "./pages/Settings";
 import Login from "./pages/auth/Login";
 import Logout from "./pages/auth/Logout";
@@ -21,6 +22,7 @@ const App = () => {
                 <Route path="/" element={<Layout />}>
                     <Route index element={<Home />} />
                     <Route path="demo/" element={<Demo />} />
+                    <Route path="self-play/" element={<SelfPlay />} />
                     <Route
                         path="analyze/"
                         element={

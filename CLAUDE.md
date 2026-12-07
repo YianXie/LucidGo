@@ -94,6 +94,7 @@ Two Django apps under `backend/`:
 
 - `/demo/` — Ephemeral multi-board sandbox (public, no login needed); no game persistence unless manually saved
 - `/analyze/` — Full game management: upload, navigate, analyze, select boards for comparison (protected); loads game via `?gameID=<uuid>` query param
+- `/self-play/` — AI vs AI viewer (public): each side picks its own algorithm and model; `useSelfPlay` requests one move at a time (`buildSelfPlayMoveRequest`, shared rules/komi), with start/pause/step, a delay between moves and a move limit (LucidTree rarely passes)
 - `/compare?gameIDs=id1,id2,...` — Side-by-side multi-lane overlay board for 2–5 games (protected)
 - `/settings/` and `/settings/:id/` — Per-board analysis config editor (protected)
 - `/profile/` — Account management (protected)

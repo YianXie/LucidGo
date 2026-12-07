@@ -15,10 +15,16 @@ const AnalysisConfigFields = ({
     analysisConfig,
     setAnalysisConfig,
     hideSection = [],
+    hideGeneralFields = [],
+    idPrefix = "",
 }: {
     analysisConfig: AnalysisConfig;
     setAnalysisConfig: (config: AnalysisConfig) => void;
     hideSection?: (keyof AnalysisConfig)[];
+    /** General fields set elsewhere (e.g. self-play's shared rules and komi). */
+    hideGeneralFields?: ("rules" | "komi")[];
+    /** Keeps element ids unique when a page shows more than one form. */
+    idPrefix?: string;
 }) => {
     const availableModels = useAvailableModels();
     const selectedModel = analysisConfig.general.model ?? "";
@@ -150,8 +156,8 @@ const AnalysisConfigFields = ({
                     <ConfigSelect
                         label="Algorithm:"
                         value={analysisConfig.general.algorithm}
-                        labelID="algorithm-label"
-                        id="algorithm-select"
+                        labelID={`${idPrefix}algorithm-label`}
+                        id={`${idPrefix}algorithm-select`}
                         options={[
                             { value: "nn", label: "Neural Network" },
                             { value: "mcts", label: "Monte Carlo Tree Search" },
@@ -162,31 +168,37 @@ const AnalysisConfigFields = ({
                     <ConfigSelect
                         label="Model:"
                         value={selectedModel}
-                        labelID="model-label"
-                        id="model-select"
+                        labelID={`${idPrefix}model-label`}
+                        id={`${idPrefix}model-select`}
                         tooltip="Which version of LucidTree's neural network to analyze with. It is used by every algorithm that reads the network (Neural Network, MCTS, and the policy and win rate numbers), and by the win rate graph. Default follows whatever LucidTree treats as its main model."
                         options={modelOptions}
                         onChange={(v) => patch("general", { model: v })}
                     />
-                    <ConfigSelect
-                        label="Rules:"
-                        value={analysisConfig.general.rules}
-                        labelID="rules-label"
-                        id="rules-select"
-                        tooltip="Determines how territory and scoring are calculated. Match this to the ruleset your game was actually played under."
-                        options={[
-                            { value: "japanese", label: "Japanese" },
-                            { value: "chinese", label: "Chinese" },
-                        ]}
-                        onChange={(v) => patch("general", { rules: v })}
-                    />
-                    <ConfigTextField
-                        label="Komi:"
-                        type="number"
-                        value={analysisConfig.general.komi}
-                        inputProps={{ min: 0.5, max: 10.5, step: 1.0 }}
-                        onChange={(v) => patch("general", { komi: Number(v) })}
-                    />
+                    {!hideGeneralFields.includes("rules") && (
+                        <ConfigSelect
+                            label="Rules:"
+                            value={analysisConfig.general.rules}
+                            labelID={`${idPrefix}rules-label`}
+                            id={`${idPrefix}rules-select`}
+                            tooltip="Determines how territory and scoring are calculated. Match this to the ruleset your game was actually played under."
+                            options={[
+                                { value: "japanese", label: "Japanese" },
+                                { value: "chinese", label: "Chinese" },
+                            ]}
+                            onChange={(v) => patch("general", { rules: v })}
+                        />
+                    )}
+                    {!hideGeneralFields.includes("komi") && (
+                        <ConfigTextField
+                            label="Komi:"
+                            type="number"
+                            value={analysisConfig.general.komi}
+                            inputProps={{ min: 0.5, max: 10.5, step: 1.0 }}
+                            onChange={(v) =>
+                                patch("general", { komi: Number(v) })
+                            }
+                        />
+                    )}
                     <ConfigSlider
                         label="Max Time (ms):"
                         tooltip="Note: 0 means no time limit"

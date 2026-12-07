@@ -11,13 +11,10 @@ import {
     type GameSource,
     isValidMove,
 } from "@/types/game";
+import { type AIMoveResult, parseAIMoveReply } from "@/utils/aiMove";
 import { buildAIMoveRequest } from "@/utils/buildAnalysisRequest";
 import { getContrastColor } from "@/utils/compareColors";
-import {
-    isGtpPass,
-    parseGtpBoardPoint,
-    toRowColFormat,
-} from "@/utils/coordinates";
+import { isGtpPass, parseGtpBoardPoint } from "@/utils/coordinates";
 import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
 import Box from "@mui/material/Box";
@@ -40,12 +37,6 @@ export type GameBoardHandle = {
 };
 
 type TopMoveEntry = AnalysisResult["top_moves"][number];
-
-type AIMoveResult =
-    | { kind: "move"; move: [string, [number, number]] }
-    | { kind: "pass" }
-    | { kind: "resign" }
-    | { kind: "error"; message?: string };
 
 export type AnalysisOverlay = {
     analysisData: (AnalysisResult | null)[] | null;
@@ -920,22 +911,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                     POST_ANALYSIS_URL,
                     request
                 );
-                const reply = data.top_moves?.[0]?.move?.trim();
-                if (!reply) return { kind: "error" };
-                if (reply.toLowerCase() === "pass") return { kind: "pass" };
-                if (reply.toLowerCase() === "resign") return { kind: "resign" };
-                const [row, col] = toRowColFormat(reply);
-                if (
-                    !Number.isInteger(row) ||
-                    !Number.isInteger(col) ||
-                    row < 0 ||
-                    col < 0 ||
-                    row >= boardSize ||
-                    col >= boardSize
-                ) {
-                    return { kind: "error" };
-                }
-                return { kind: "move", move: [AIColor, [row, col]] };
+                return parseAIMoveReply(data, AIColor);
             } catch (error) {
                 console.error("Error while getting AI move:", error);
                 return { kind: "error", message: getErrorMessage(error) };
