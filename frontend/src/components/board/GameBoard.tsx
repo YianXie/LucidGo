@@ -59,6 +59,8 @@ type GameBoardProps = {
     onLive: () => void;
     onFileChange: (file: File | null | undefined) => void;
     showRecommendedMoves?: boolean;
+    /** Called with the full move list whenever a move is played in live mode. */
+    onMovesChange?: (moves: GameMove[]) => void;
 };
 
 /** Side to play at board position `moveIndex` (0 = empty board, Black moves first). */
@@ -98,6 +100,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             onLive,
             onFileChange,
             showRecommendedMoves = true,
+            onMovesChange,
         },
         ref
     ) {
@@ -500,6 +503,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 const nextMoves = [...movesRef.current, move];
                 movesRef.current = nextMoves;
                 setMoves(nextMoves);
+                onMovesChange?.(nextMoves);
                 setCurrentMoveIndex(nextMoves.length);
 
                 placeStoneSoundInstance.currentTime = 0;
@@ -927,6 +931,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             const nextMoves = [...movesRef.current, passMove];
             movesRef.current = nextMoves;
             setMoves(nextMoves);
+            onMovesChange?.(nextMoves);
             setCurrentMoveIndex(nextMoves.length);
 
             getAIMove(nextMoves)
