@@ -107,6 +107,10 @@ Alternatively, you may also run the make command directly:
 make run-all
 ```
 
+> It runs all three servers in your current terminal, any terminal, with each line labeled by
+> server; Ctrl-C stops them all. It expects LucidTree checked out next to LucidGo
+> (`../LucidTree`); set `LUCIDTREE_DIR=/path/to/LucidTree` otherwise.
+
 > The frontend will be hosted on `http://localhost:5173`
 > The backend will be hosted on `http://localhost:8000`
 > The LucidTree will be hosted on `http://localhost:9000`
