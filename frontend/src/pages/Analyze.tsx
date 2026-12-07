@@ -22,7 +22,6 @@ import {
     type HistoryAnalysisSession,
     type HistoryEntry,
     WinrateResult,
-    isValidMove,
 } from "@/types/game";
 import { winrateFromResults, withAnalysisAt } from "@/utils/analysis";
 import { defaultBoard } from "@/utils/board";
@@ -253,7 +252,6 @@ const Demo = () => {
                 throw new Error("Invalid board size");
             }
 
-            data.moves = data.moves.filter((m) => isValidMove(m));
             updateGame(gameIndex, {
                 gameData: data,
                 currentMoveIndex: 0,
