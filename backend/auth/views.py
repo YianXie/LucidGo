@@ -54,8 +54,12 @@ class UpdateEmailView(APIView):
             data=request.data, context={"request": request}
         )
         serializer.is_valid(raise_exception=True)
-        request.user.email = serializer.validated_data["email"]
-        request.user.save(update_fields=["email"])
+        # Accounts use the email as their username (see RegisterSerializer);
+        # keep them in sync so the old address can be registered again.
+        new_email = serializer.validated_data["email"]
+        request.user.email = new_email
+        request.user.username = new_email
+        request.user.save(update_fields=["email", "username"])
         return Response(_generate_token_pair(request.user), status=status.HTTP_200_OK)
 
 

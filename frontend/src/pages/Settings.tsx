@@ -15,7 +15,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 
@@ -40,6 +40,25 @@ const Settings = () => {
         useState<GeneralSettings>(userSettings.general_settings);
     const [draftAnalysisConfig, setDraftAnalysisConfig] =
         useState<AnalysisConfig>(userSettings.analysis_config);
+
+    // If the saved settings change while this page is open (e.g. they
+    // finish loading after mount), follow them unless the user has edits.
+    const lastSavedRef = useRef(userSettings);
+    useEffect(() => {
+        const prev = lastSavedRef.current;
+        lastSavedRef.current = userSettings;
+        if (prev === userSettings) return;
+        setDraftGeneralSettings((draft) =>
+            JSON.stringify(draft) === JSON.stringify(prev.general_settings)
+                ? userSettings.general_settings
+                : draft
+        );
+        setDraftAnalysisConfig((draft) =>
+            JSON.stringify(draft) === JSON.stringify(prev.analysis_config)
+                ? userSettings.analysis_config
+                : draft
+        );
+    }, [userSettings]);
 
     const generalSettingsDirty =
         JSON.stringify(draftGeneralSettings) !==

@@ -1,4 +1,4 @@
-import api from "@/api";
+import api, { SESSION_EXPIRED_EVENT } from "@/api";
 import { DEFAULT_USER_SETTINGS, USER_SETTINGS_URL } from "@/constants";
 import type { AccessTokenPayload, TokenPair } from "@/types/auth";
 import type { UserSettings } from "@/types/game";
@@ -77,24 +77,28 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
                 const newAccess = response.data.access;
                 localStorage.setItem("access", newAccess);
                 setAccessToken(newAccess);
+                setRefreshToken(rt);
+
+                // Load settings before marking the user authenticated, so
+                // protected pages never mount with the default settings
+                // (Settings seeds its form from them on mount).
+                let settings = DEFAULT_USER_SETTINGS;
+                try {
+                    settings = await fetchUserSettings();
+                } catch (error) {
+                    console.error(error);
+                    toast.error(
+                        "Failed to fetch user settings, using default settings."
+                    );
+                }
                 try {
                     const payload = jwtDecode<AccessTokenPayload>(newAccess);
                     setUser((payload.user as Record<string, unknown>) ?? null);
                 } catch {
                     setUser(null);
                 }
+                setUserSettings(settings);
                 setIsAuthenticated(true);
-
-                try {
-                    const userSettings = await fetchUserSettings();
-                    setUserSettings(userSettings);
-                } catch (error) {
-                    console.error(error);
-                    toast.error(
-                        "Failed to fetch user settings, using default settings."
-                    );
-                    setUserSettings(DEFAULT_USER_SETTINGS);
-                }
             } catch (error) {
                 console.error(error);
                 setIsAuthenticated(false);
@@ -105,27 +109,42 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
     );
 
     useEffect(() => {
+        window.addEventListener(SESSION_EXPIRED_EVENT, logout);
+        return () => window.removeEventListener(SESSION_EXPIRED_EVENT, logout);
+    }, [logout]);
+
+    useEffect(() => {
         const initializeAuth = async () => {
             const storedAccess = localStorage.getItem("access");
             const storedRefresh = localStorage.getItem("refresh");
             if (storedAccess && storedRefresh) {
                 if (!isTokenExpired(storedAccess)) {
+                    let payload: AccessTokenPayload;
                     try {
-                        const payload =
-                            jwtDecode<AccessTokenPayload>(storedAccess);
-                        const userSettings = await fetchUserSettings();
-                        setUser(
-                            (payload.user as Record<string, unknown>) ?? null
-                        );
-                        setAccessToken(storedAccess);
-                        setRefreshToken(storedRefresh);
-                        setIsAuthenticated(true);
-                        setUserSettings(userSettings);
+                        payload = jwtDecode<AccessTokenPayload>(storedAccess);
                     } catch (error) {
                         console.error(error);
-                        setIsAuthenticated(false);
                         logout();
+                        return;
                     }
+                    // A transient settings failure shouldn't log the user
+                    // out; only a rejected session (tokens cleared by the
+                    // API client's failed refresh) should.
+                    let settings = DEFAULT_USER_SETTINGS;
+                    try {
+                        settings = await fetchUserSettings();
+                    } catch (error) {
+                        console.error(error);
+                        if (!localStorage.getItem("refresh")) {
+                            logout();
+                            return;
+                        }
+                    }
+                    setUser((payload.user as Record<string, unknown>) ?? null);
+                    setAccessToken(storedAccess);
+                    setRefreshToken(storedRefresh);
+                    setUserSettings(settings);
+                    setIsAuthenticated(true);
                 } else {
                     await refreshAccessToken(storedRefresh);
                 }

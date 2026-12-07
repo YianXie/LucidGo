@@ -2,6 +2,7 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers  # type: ignore
 from rest_framework.exceptions import AuthenticationFailed  # type: ignore
@@ -18,7 +19,9 @@ class RegisterSerializer(serializers.Serializer):
 
     def validate_email(self, value: str) -> str:
         normalized = value.strip().lower()
-        if User.objects.filter(email__iexact=normalized).exists():
+        if User.objects.filter(
+            Q(email__iexact=normalized) | Q(username__iexact=normalized)
+        ).exists():
             raise serializers.ValidationError(
                 _("A user with that email already exists.")
             )
@@ -80,7 +83,13 @@ class UpdateEmailSerializer(serializers.Serializer):
     def validate_email(self, value: str) -> str:
         normalized = value.strip().lower()
         user = self.context["request"].user
-        if User.objects.filter(email__iexact=normalized).exclude(pk=user.pk).exists():
+        if (
+            User.objects.filter(
+                Q(email__iexact=normalized) | Q(username__iexact=normalized)
+            )
+            .exclude(pk=user.pk)
+            .exists()
+        ):
             raise serializers.ValidationError(
                 _("A user with that email already exists.")
             )
