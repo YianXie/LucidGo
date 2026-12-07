@@ -27,7 +27,11 @@ import {
     type WinratePoint,
     type WinrateResult,
 } from "@/types/game";
-import { winrateFromResults, withAnalysisAt } from "@/utils/analysis";
+import {
+    winrateByPosition,
+    winrateFromResults,
+    withAnalysisAt,
+} from "@/utils/analysis";
 import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { DEFAULT_AI_VIEW } from "@/utils/board";
 import {
@@ -249,7 +253,13 @@ const Compare = () => {
                 POST_WINRATE_URL,
                 request
             );
-            updateLane(laneIndex, { winrate: data.winrate });
+            updateLane(laneIndex, {
+                winrate: winrateByPosition(
+                    data.winrate,
+                    gameData.moves,
+                    gameData.setup_stones
+                ),
+            });
         } catch (error) {
             toast.error(
                 `Error generating winrate for lane "${lane.name}": ${getErrorMessage(error)}`
