@@ -347,14 +347,13 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
             temperature: 0,
             seed: "",
         },
-        nn: {
-            policy_softmax_temperature: 0.2,
-        },
+        nn: {},
         mcts: {
             num_simulations: 500,
             c_puct: 1.5,
-            dirichlet_alpha: 0.03,
-            dirichlet_epsilon: 0.25,
+            // Root noise off: it makes analysis differ from run to run.
+            dirichlet_alpha: 0,
+            dirichlet_epsilon: 0,
             value_weight: 1.0,
             policy_weight: 1.0,
             select_by: "visit_count",

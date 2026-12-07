@@ -13,7 +13,11 @@ import {
 } from "@/types/game";
 import { buildAnalysisRequest } from "@/utils/buildAnalysisRequest";
 import { getContrastColor } from "@/utils/compareColors";
-import { parseGtpBoardPoint, toRowColFormat } from "@/utils/coordinates";
+import {
+    isGtpPass,
+    parseGtpBoardPoint,
+    toRowColFormat,
+} from "@/utils/coordinates";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -523,23 +527,27 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             const slice = overlay.analysisData?.[analysisIndex];
             if (!slice?.top_moves?.length) return;
 
+            // Keep each move's rank from LucidTree: a pass is shown beside the
+            // board (see passSuggestions), so it must not promote the next
+            // move to the top-choice shading.
             const ordered = slice.top_moves
-                .map((entry) => {
+                .map((entry, index) => {
                     const pt = parseGtpBoardPoint(entry.move);
-                    return pt ? { entry, row: pt[0], col: pt[1] } : null;
+                    return pt ? { entry, index, row: pt[0], col: pt[1] } : null;
                 })
                 .filter(
                     (
                         x
                     ): x is {
                         entry: TopMoveEntry;
+                        index: number;
                         row: number;
                         col: number;
                     } => x !== null
                 );
 
             const board = gameRef.current;
-            for (const [index, { entry, row, col }] of ordered.entries()) {
+            for (const { entry, index, row, col } of ordered) {
                 const sign = board.get([row, col]);
                 if (sign !== 0 && sign != null) continue;
 
@@ -952,6 +960,29 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             []
         );
 
+        // A suggested pass has no board point, so list it under the board.
+        const passSuggestions = (() => {
+            if (!showRecommendedMoves) return [];
+            const position = currentMoveIndex ?? 0;
+            const toPlay = sideToMove(replayMoves, position, setupStones);
+            return overlays.flatMap((overlay) => {
+                const topMoves = overlay.analysisData?.[position]?.top_moves;
+                const index =
+                    topMoves?.findIndex((entry) => isGtpPass(entry.move)) ?? -1;
+                if (!topMoves || index < 0) return [];
+                const winrate = topMoves[index].winrate;
+                return [
+                    {
+                        label: overlays.length > 1 ? overlay.label : undefined,
+                        rank: index + 1,
+                        winrate: winrate
+                            ? formatSuggestedMoveWinrate(winrate, toPlay)
+                            : null,
+                    },
+                ];
+            });
+        })();
+
         return (
             <Box
                 sx={{
@@ -1097,6 +1128,20 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                         maxWidth: `${canvasSize}px`,
                     }}
                 />
+                {passSuggestions.map(({ label, rank, winrate }) => (
+                    <Typography
+                        key={`${label ?? ""}-${rank}`}
+                        variant="caption"
+                        component="p"
+                        sx={{ mt: 0.5, px: 1 }}
+                    >
+                        {label ? `${label}: ` : ""}
+                        {rank === 1
+                            ? "Top suggestion: pass"
+                            : `Suggestion ${rank}: pass`}
+                        {winrate ? ` (${winrate})` : ""}
+                    </Typography>
+                ))}
             </Box>
         );
     }

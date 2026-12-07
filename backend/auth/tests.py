@@ -110,3 +110,52 @@ class StaleModelMigrationTests(TestCase):
         self.assertEqual(
             UserSettings.objects.get(user=custom).analysis_config["nn"]["model"], "v2"
         )
+
+
+class AnalysisDefaultsCleanupMigrationTests(TestCase):
+    """Old defaults that misled users: an ignored nn temperature, MCTS root noise."""
+
+    def _user(self, email: str):
+        return get_user_model().objects.create_user(  # type: ignore
+            username=email, email=email, password="x"
+        )
+
+    def test_default_config_has_no_root_noise_or_nn_temperature(self) -> None:
+        config = get_default_analysis_config()
+        self.assertEqual(config["nn"], {})
+        self.assertEqual(config["mcts"]["dirichlet_alpha"], 0)
+        self.assertEqual(config["mcts"]["dirichlet_epsilon"], 0)
+
+    def test_migration_resets_old_defaults_and_keeps_chosen_values(self) -> None:
+        from django.apps import apps
+
+        migration = importlib.import_module(
+            "auth.migrations.0004_analysis_defaults_cleanup"
+        )
+        old = get_default_analysis_config()
+        old["nn"]["policy_softmax_temperature"] = 0.2
+        old["mcts"]["dirichlet_alpha"] = 0.03
+        old["mcts"]["dirichlet_epsilon"] = 0.25
+        chosen = get_default_analysis_config()
+        chosen["nn"]["policy_softmax_temperature"] = 0.5
+        chosen["mcts"]["dirichlet_alpha"] = 0.1
+        chosen["mcts"]["dirichlet_epsilon"] = 0.25
+        UserSettings.objects.create(
+            user=self._user("old@example.com"), analysis_config=old
+        )
+        UserSettings.objects.create(
+            user=self._user("chosen@example.com"), analysis_config=chosen
+        )
+
+        migration.forwards(apps, None)
+
+        self.assertEqual(
+            UserSettings.objects.get(user__email="old@example.com").analysis_config,
+            get_default_analysis_config(),
+        )
+        migrated = UserSettings.objects.get(
+            user__email="chosen@example.com"
+        ).analysis_config
+        self.assertNotIn("policy_softmax_temperature", migrated["nn"])
+        self.assertEqual(migrated["mcts"]["dirichlet_alpha"], 0.1)
+        self.assertEqual(migrated["mcts"]["dirichlet_epsilon"], 0.25)
