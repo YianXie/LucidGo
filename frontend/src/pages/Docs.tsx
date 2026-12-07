@@ -1,5 +1,4 @@
 import Box from "@mui/material/Box";
-import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import { useLocation, useParams } from "react-router-dom";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
@@ -7,42 +6,26 @@ import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 
-import getStarted from "../../../docs/get-started.md";
-import githubAction from "../../../docs/github-action.md";
-import howToUse from "../../../docs/how-to-use.md";
-import installation from "../../../docs/installation.md";
+import getStarted from "../../../docs/get-started.md?raw";
+import githubAction from "../../../docs/github-action.md?raw";
+import howToUse from "../../../docs/how-to-use.md?raw";
+import installation from "../../../docs/installation.md?raw";
 import Sidebar from "../components/common/Sidebar";
 import SidebarLayout from "../components/common/SidebarLayout";
 import SidebarLink from "../components/common/SidebarLink";
 
-const rawDocs: string[] = [
-    getStarted.toString(),
-    githubAction.toString(),
-    howToUse.toString(),
-    installation.toString(),
+// Ids are fixed (not derived from the bundled file names, which Vite
+// hashes or inlines in production) so /docs/<id> links keep working.
+const docs: { id: string; title: string; content: string }[] = [
+    { id: "get-started", title: "Get Started", content: getStarted },
+    { id: "installation", title: "Installation", content: installation },
+    { id: "how-to-use", title: "How to Use", content: howToUse },
+    { id: "github-action", title: "GitHub Action", content: githubAction },
 ];
 
 const Docs = () => {
     const { id } = useParams();
     const location = useLocation();
-    const [docs, setDocs] = useState<
-        { id: string; title: string; content: string }[]
-    >([]);
-
-    useEffect(() => {
-        Promise.all(
-            rawDocs.map((doc) =>
-                fetch(doc)
-                    .then((response) => response.text())
-                    .then((text) => ({
-                        id: doc.split("/").pop()?.split(".")[0] ?? "",
-                        title: doc.split("/").pop()?.split(".")[0] ?? "",
-                        content: text,
-                    }))
-            )
-        ).then(setDocs);
-    }, []);
-
     const sidebarContent = (
         <Sidebar title="Documentation">
             {docs.map((doc) => (
