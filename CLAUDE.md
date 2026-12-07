@@ -18,7 +18,7 @@ make format      # ruff format + isort + prettier
 make security    # pip-audit + bandit + npm audit
 make ci-local    # Full CI pipeline locally
 make clean       # Remove caches and build artifacts
-make run-all     # Launch backend + frontend + LucidTree in separate iTerm2 or Terminal windows (macOS only)
+make run-all     # Run backend + frontend + LucidTree in the current terminal, prefixed output (Ctrl-C stops all)
 ```
 
 ### Backend (Django)

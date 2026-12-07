@@ -11,7 +11,7 @@ help:
 	@echo "  format       - Format code"
 	@echo "  security     - Run security checks"
 	@echo "  ci-local     - Run all CI checks locally"
-	@echo "  run-all      - Run all servers (separate terminal windows, macOS)"
+	@echo "  run-all      - Run all servers in this terminal (Ctrl-C stops all)"
 	@echo "  clean        - Clean up generated files"
 
 # Install dependencies
@@ -51,7 +51,7 @@ security:
 ci-local:
 	@./scripts/ci-local.sh
 
-# Run all servers in separate terminal windows (macOS; iTerm2 if installed, else Terminal.app)
+# Run backend, frontend and LucidTree together in this terminal (Ctrl-C stops all)
 run-all:
 	@./scripts/run-all.sh
 
