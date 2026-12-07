@@ -181,6 +181,8 @@ const ConfigSelect = ({
                 variant="standard"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
+                // Shows the label of an option whose value is "".
+                displayEmpty
                 id={id}
                 labelId={labelID}
             >

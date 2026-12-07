@@ -89,6 +89,11 @@ export interface AnalysisConfig {
         max_time_ms: number;
         temperature: number;
         seed: string;
+        /**
+         * LucidTree checkpoint to analyze with (e.g. "v2"). Empty or absent
+         * means LucidTree's default, so a renamed checkpoint can't strand it.
+         */
+        model?: string;
     };
     /** No settings of its own: LucidTree's network reads general.temperature. */
     nn: Record<string, never>;

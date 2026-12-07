@@ -2,6 +2,10 @@ import { FIELDS_TO_MERGE } from "@/constants";
 import { AnalysisConfig } from "@/types/game";
 import { parseSeed, sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 
+/** params.model for LucidTree, or nothing to use its default model. */
+const modelParam = (config: AnalysisConfig): { model?: string } =>
+    config.general.model ? { model: config.general.model } : {};
+
 export const buildAnalysisRequest = (
     savedConfig: AnalysisConfig,
     moves: [string, string][],
@@ -38,6 +42,7 @@ export const buildAnalysisRequest = (
                 },
                 {} as Record<string, number>
             ),
+            ...modelParam(analysisConfig),
         },
         output: analysisConfig.output,
     };
@@ -78,6 +83,8 @@ export const buildWinrateRequest = (
         moves: moves,
         params: {
             temperature: analysisConfig.general.temperature,
+            // Same network as the analysis, so the graph and the moves agree.
+            ...modelParam(analysisConfig),
         },
     };
     return request;
