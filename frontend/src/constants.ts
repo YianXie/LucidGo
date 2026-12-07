@@ -321,6 +321,9 @@ export const POST_ANALYSIS_URL = "/api/analyze/";
 /** The URL to post the winrate of a game */
 export const POST_WINRATE_URL = "/api/winrate/";
 
+/** The URL to list the model versions LucidTree can analyze with */
+export const GET_MODELS_URL = "/api/models/";
+
 /** The URL to the get game data endpoint */
 export const GET_GAME_DATA_URL = "/api/get-game-data/";
 
@@ -346,6 +349,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
             max_time_ms: 0, // 0 means no time limit
             temperature: 0,
             seed: "",
+            model: "", // "" means LucidTree's default model
         },
         nn: {},
         mcts: {

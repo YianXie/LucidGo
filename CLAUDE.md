@@ -82,6 +82,7 @@ Two Django apps under `backend/`:
 | GET/PUT     | `/auth/user/settings/`            | User's `UserSettings` (analysis config + general settings) |
 | GET         | `/api/health/`                    | Health check                                 |
 | POST        | `/api/get-game-data/`             | Parse SGF file (no auth required)            |
+| GET         | `/api/models/`                    | Proxy LucidTree's model list (settings picker) |
 | POST        | `/api/analyze/`                   | Proxy analysis to LucidTree (no auth)        |
 | POST        | `/api/winrate/`                   | Proxy winrate computation to LucidTree (no auth) |
 | GET/POST    | `/api/games/`                     | List / create `Game` objects                 |
@@ -114,7 +115,7 @@ Two Django apps under `backend/`:
 
 ### Analysis Config
 
-`AnalysisConfig` (defined in `frontend/src/types/game.ts`) has five sections: `general` (algorithm, rules, komi), `nn` (neural net params), `mcts` (simulations, c_puct, dirichlet), `minimax` (depth, use_alpha_beta), `output` (top_moves count, include_policy/winrate/visits). `frontend/src/utils/buildAnalysisRequest.ts` constructs the LucidTree request from this config and the current board state.
+`AnalysisConfig` (defined in `frontend/src/types/game.ts`) has five sections: `general` (algorithm, rules, komi, `model`), `nn` (neural net params), `mcts` (simulations, c_puct, dirichlet), `minimax` (depth, use_alpha_beta), `output` (top_moves count, include_policy/winrate/visits). `frontend/src/utils/buildAnalysisRequest.ts` constructs the LucidTree request from this config and the current board state. `general.model` is a LucidTree checkpoint name sent as `params.model` on both `/analyze/` and `/winrate/`; `""` (the default) sends nothing so LucidTree picks its default, which keeps saved configs working if a checkpoint is renamed. The picker's options come from `GET /api/models/` (`useAvailableModels`).
 
 ### GTP Coordinate System
 

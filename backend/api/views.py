@@ -14,10 +14,13 @@ from rest_framework.views import APIView  # type: ignore
 from sgfmill import sgf  # type: ignore
 
 from .models import AnalysisSession, Game
-from .serializers import (AnalysisSessionCreateSerializer,
-                          AnalysisSessionDetailSerializer,
-                          GameCreateSerializer, GameDetailSerializer,
-                          GameListSerializer)
+from .serializers import (
+    AnalysisSessionCreateSerializer,
+    AnalysisSessionDetailSerializer,
+    GameCreateSerializer,
+    GameDetailSerializer,
+    GameListSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,9 +52,12 @@ def close_http_client() -> None:
         _http_client = None
 
 
-def forward_to_lucidtree(path: str, data: object) -> Response:
+def forward_to_lucidtree(
+    path: str, data: object = None, method: str = "POST"
+) -> Response:
     """
-    POST `data` to LucidTree and turn its reply into our response.
+    Send `data` to LucidTree (POST, or a GET with no body) and turn its
+    reply into our response.
 
     A 400 (rejected input) or 429 (rate limited) is passed through with
     LucidTree's own message and Retry-After header, so the user can see
@@ -63,9 +69,12 @@ def forward_to_lucidtree(path: str, data: object) -> Response:
     if settings.LUCIDTREE_SERVICE_KEY:
         headers[SERVICE_KEY_HEADER] = settings.LUCIDTREE_SERVICE_KEY
     try:
-        http_response = get_http_client().post(
-            f"{settings.API_ENDPOINT}{path}", json=data, headers=headers
-        )
+        client = get_http_client()
+        url = f"{settings.API_ENDPOINT}{path}"
+        if method == "GET":
+            http_response = client.get(url, headers=headers)
+        else:
+            http_response = client.post(url, json=data, headers=headers)
     except httpx.TimeoutException:
         logger.warning("LucidTree timed out on %s", path)
         return Response(
@@ -121,6 +130,15 @@ class HealthView(APIView):
             {"message": "OK"},
             status=status.HTTP_200_OK,
         )
+
+
+class ModelsView(APIView):
+    """The model versions LucidTree can analyze with (for the settings picker)."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request: Request) -> Response:
+        return forward_to_lucidtree("/api/models/", method="GET")
 
 
 class AnalyzeView(APIView):
@@ -187,9 +205,7 @@ class GetGameDataView(APIView):
         ]
         game_size = game.get_size()
         try:
-            game_komi = (
-                game.get_komi() if game.get_root().has_property("KM") else None
-            )
+            game_komi = game.get_komi() if game.get_root().has_property("KM") else None
         except ValueError as error:
             return Response(
                 {"message": f"Invalid komi: {error}"},

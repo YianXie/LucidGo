@@ -178,6 +178,28 @@ class LucidTreeErrorRelayTests(TestCase):
         self.assertEqual(codes, [200, 200, 429])
 
 
+@override_settings(API_ENDPOINT="http://lucidtree.internal")
+class ModelsProxyTests(TestCase):
+    def get(self, reply=None, side_effect=None):
+        with patch("api.views.get_http_client") as get_client:
+            get = get_client.return_value.get
+            get.return_value = reply
+            get.side_effect = side_effect
+            response = APIClient().get("/api/models/")
+        return response, get
+
+    def test_model_list_is_returned_from_lucidtree(self):
+        body = {"models": ["v1", "v2"], "default": "v1"}
+        response, get = self.get(_reply(200, json=body))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), body)
+        self.assertEqual(get.call_args.args[0], "http://lucidtree.internal/api/models/")
+
+    def test_unreachable_lucidtree_becomes_502(self):
+        response, _ = self.get(side_effect=httpx.ConnectError("down"))
+        self.assertEqual(response.status_code, 502)
+
+
 class StaleModelSessionMigrationTests(TestCase):
     def test_migration_drops_latest_from_saved_session_configs(self) -> None:
         from django.apps import apps

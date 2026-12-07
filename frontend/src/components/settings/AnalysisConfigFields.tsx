@@ -1,3 +1,4 @@
+import useAvailableModels from "@/hooks/useAvailableModels";
 import type { AnalysisConfig } from "@/types/game";
 import { MAX_SEED, isValidSeedText } from "@/utils/analysisConfig";
 import Box from "@mui/material/Box";
@@ -19,6 +20,22 @@ const AnalysisConfigFields = ({
     setAnalysisConfig: (config: AnalysisConfig) => void;
     hideSection?: (keyof AnalysisConfig)[];
 }) => {
+    const availableModels = useAvailableModels();
+    const selectedModel = analysisConfig.general.model ?? "";
+    const modelOptions = [
+        {
+            value: "",
+            label: availableModels.default
+                ? `Default (${availableModels.default})`
+                : "Default",
+        },
+        ...availableModels.models.map((name) => ({ value: name, label: name })),
+    ];
+    // Keep a saved choice visible even if LucidTree no longer lists it.
+    if (selectedModel && !availableModels.models.includes(selectedModel)) {
+        modelOptions.push({ value: selectedModel, label: selectedModel });
+    }
+
     const patch = (
         section: keyof AnalysisConfig,
         fields: Partial<AnalysisConfig[keyof AnalysisConfig]>
@@ -141,6 +158,15 @@ const AnalysisConfigFields = ({
                             { value: "minimax", label: "MiniMax" },
                         ]}
                         onChange={(v) => patch("general", { algorithm: v })}
+                    />
+                    <ConfigSelect
+                        label="Model:"
+                        value={selectedModel}
+                        labelID="model-label"
+                        id="model-select"
+                        tooltip="Which version of LucidTree's neural network to analyze with. It is used by every algorithm that reads the network (Neural Network, MCTS, and the policy and win rate numbers), and by the win rate graph. Default follows whatever LucidTree treats as its main model."
+                        options={modelOptions}
+                        onChange={(v) => patch("general", { model: v })}
                     />
                     <ConfigSelect
                         label="Rules:"

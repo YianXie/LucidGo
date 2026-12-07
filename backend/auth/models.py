@@ -15,6 +15,8 @@ DEFAULT_ANALYSIS_CONFIG = {
         "max_time_ms": 0,
         "temperature": 0,
         "seed": "",
+        # LucidTree checkpoint name; "" means LucidTree's default model.
+        "model": "",
     },
     # LucidTree's network reads general.temperature; nn has no settings of its own.
     "nn": {},
