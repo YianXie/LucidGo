@@ -47,6 +47,8 @@ export interface AiViewSettings {
 }
 
 export interface GameState {
+    /** Stable identity for React keys and per-board UI state (survives deletes/reorders). */
+    boardId: string;
     name: string | null;
     file: File | null;
     gameID: string | null;

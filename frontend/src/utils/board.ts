@@ -7,6 +7,7 @@ export const DEFAULT_AI_VIEW: AiViewSettings = {
 
 export function defaultBoard(analysisConfig: AnalysisConfig): GameState {
     return {
+        boardId: crypto.randomUUID(),
         name: null,
         file: null,
         gameID: null,
