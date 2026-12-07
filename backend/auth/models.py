@@ -38,6 +38,8 @@ DEFAULT_ANALYSIS_CONFIG = {
         "include_policy": True,
         "include_winrate": True,
         "include_visits": True,
+        "include_prediction_graphs": True,
+        "prediction_graph_lengths": 5,
     },
 }
 

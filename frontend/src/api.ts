@@ -5,6 +5,9 @@ const api = axios.create({
     withCredentials: true,
 });
 
+/** Fired on window when the refresh token is rejected; AuthContext logs out. */
+export const SESSION_EXPIRED_EVENT = "lucidgo:session-expired";
+
 let isRefreshing = false;
 type QueueItem = {
     resolve: (token: string) => void;
@@ -84,8 +87,14 @@ api.interceptors.response.use(
         } catch (refreshError) {
             processQueue(refreshError, null);
 
-            localStorage.removeItem("access");
-            localStorage.removeItem("refresh");
+            // Only a rejected refresh token ends the session. A network
+            // error or 5xx keeps the tokens so a later request can retry.
+            const status = (refreshError as AxiosError).response?.status;
+            if (status === 400 || status === 401) {
+                localStorage.removeItem("access");
+                localStorage.removeItem("refresh");
+                window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+            }
             return Promise.reject(refreshError);
         } finally {
             isRefreshing = false;
