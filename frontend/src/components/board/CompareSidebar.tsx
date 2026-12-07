@@ -39,7 +39,7 @@ type CompareSidebarProps = {
     onMoveChange: (amount: number) => void;
     onPassMove: () => void;
     /* Win rate for the active lane */
-    winrateData: { black: number; white: number }[];
+    winrateData: ({ black: number; white: number } | null)[];
     setCurrentMoveIndex: (move: number) => void;
     aiView: AiViewSettings;
     onAiViewChange: (updates: Partial<AiViewSettings>) => void;

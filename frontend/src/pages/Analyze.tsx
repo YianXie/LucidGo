@@ -24,6 +24,7 @@ import {
     WinrateResult,
     isValidMove,
 } from "@/types/game";
+import { winrateFromResults, withAnalysisAt } from "@/utils/analysis";
 import { defaultBoard } from "@/utils/board";
 import {
     buildAnalysisRequest,
@@ -357,19 +358,23 @@ const Demo = () => {
             updateGame(gameIndex, { loading: true, loadedValue: null });
 
             const result = await analyzeMove(gameIndex, currentMove);
-            if (!games[gameIndex].analysisData) {
-                const len = games[gameIndex].gameData?.moves.length ?? 0;
-                games[gameIndex].analysisData = Array.from(
-                    { length: len },
-                    () => null
-                );
-            }
-            updateGame(gameIndex, {
-                analysisData: games[gameIndex].analysisData.map((data, i) =>
-                    i === currentMove ? result : data
-                ),
-            });
-            updateGame(gameIndex, { loading: false });
+            const numMoves = gameData.moves.length;
+            setGames((prev) =>
+                prev.map((board, i) =>
+                    i === gameIndex
+                        ? {
+                              ...board,
+                              analysisData: withAnalysisAt(
+                                  board.analysisData,
+                                  numMoves,
+                                  currentMove,
+                                  result
+                              ),
+                              loading: false,
+                          }
+                        : board
+                )
+            );
         },
         [games, analyzeMove]
     );
@@ -383,12 +388,11 @@ const Demo = () => {
             updateGame(gameIndex, { loading: true, loadedValue: null });
 
             const denom = Math.max(gameData.moves.length, 1);
-            const analysisResults: AnalysisResult[] = [];
+            // Keep a null slot for failed positions so index i stays "after
+            // move i"; compacting would shift every later result.
+            const analysisResults: (AnalysisResult | null)[] = [];
             for (let i = 0; i <= gameData.moves.length; i++) {
-                const analysisResult = await analyzeMove(gameIndex, i);
-                if (analysisResult) {
-                    analysisResults.push(analysisResult);
-                }
+                analysisResults.push(await analyzeMove(gameIndex, i));
                 updateGame(gameIndex, {
                     loadedValue: (100 / denom) * i,
                 });
@@ -396,12 +400,11 @@ const Demo = () => {
             updateGame(gameIndex, {
                 loadedValue: null,
                 analysisData: analysisResults,
-                winrate: analysisResults.map((result) => result.stats.winrate),
+                winrate: winrateFromResults(analysisResults),
                 loading: false,
             });
 
-            const fullyAnalyzed =
-                analysisResults.length === gameData.moves.length + 1;
+            const fullyAnalyzed = analysisResults.every((r) => r !== null);
             if (fullyAnalyzed) {
                 if (games[gameIndex].gameID) {
                     await saveAnalysisSession(gameIndex, "", analysisResults);
@@ -437,12 +440,14 @@ const Demo = () => {
             const config = structuredClone(data.analysis_config);
             updateGame(gameIndex, {
                 analysisData: data.results,
+                winrate: winrateFromResults(data.results),
                 loading: false,
                 analysisConfig: config,
                 draftAnalysisConfig: config,
             });
         } catch (error) {
             toast.error("Failed to load past analysis session");
+            updateGame(gameIndex, { loading: false });
             console.error("Failed to load analysis session:", error);
         }
     };
