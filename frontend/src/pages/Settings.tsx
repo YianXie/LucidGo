@@ -10,6 +10,7 @@ import type {
     GeneralSettings,
     UserSettings,
 } from "@/types/game";
+import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { getErrorMessage } from "@/utils/errorFormatting";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -139,7 +140,9 @@ const Settings = () => {
 
     const handleSaveAnalysisConfig = async (override?: AnalysisConfig) => {
         setLoading("config");
-        const analysisConfig = override ?? draftAnalysisConfig;
+        const analysisConfig = sanitizeAnalysisConfig(
+            override ?? draftAnalysisConfig
+        );
         const newSettings: UserSettings = {
             general_settings: userSettings.general_settings,
             analysis_config: analysisConfig,
@@ -147,7 +150,7 @@ const Settings = () => {
         try {
             await api.put(USER_SETTINGS_URL, newSettings);
             setUserSettings(newSettings);
-            if (override !== undefined) setDraftAnalysisConfig(override);
+            setDraftAnalysisConfig(analysisConfig);
             toast.success("Analysis configuration saved.");
         } catch (err) {
             toast.error(getErrorMessage(err));

@@ -1,3 +1,4 @@
+import importlib
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -73,3 +74,39 @@ class EmailChangeTests(TestCase):
         config = get_default_analysis_config()
         self.assertTrue(config["output"]["include_prediction_graphs"])
         self.assertEqual(config["output"]["prediction_graph_lengths"], 5)
+
+
+class StaleModelMigrationTests(TestCase):
+    """LucidTree no longer has a "latest" checkpoint and rejects requests for it."""
+
+    def test_default_config_names_no_model(self) -> None:
+        self.assertNotIn("model", get_default_analysis_config()["nn"])
+
+    def test_migration_drops_latest_and_keeps_other_fields(self) -> None:
+        from django.apps import apps
+
+        migration = importlib.import_module(
+            "auth.migrations.0003_remove_stale_nn_model"
+        )
+        stale = get_user_model().objects.create_user(  # type: ignore
+            username="stale@example.com", email="stale@example.com", password="x"
+        )
+        custom = get_user_model().objects.create_user(  # type: ignore
+            username="custom@example.com", email="custom@example.com", password="x"
+        )
+        stale_config = get_default_analysis_config()
+        stale_config["nn"]["model"] = "latest"
+        custom_config = get_default_analysis_config()
+        custom_config["nn"]["model"] = "v2"
+        UserSettings.objects.create(user=stale, analysis_config=stale_config)
+        UserSettings.objects.create(user=custom, analysis_config=custom_config)
+
+        migration.forwards(apps, None)
+
+        self.assertEqual(
+            UserSettings.objects.get(user=stale).analysis_config,
+            get_default_analysis_config(),
+        )
+        self.assertEqual(
+            UserSettings.objects.get(user=custom).analysis_config["nn"]["model"], "v2"
+        )
