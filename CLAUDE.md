@@ -69,7 +69,7 @@ npm run test         # Jest (no test files exist yet — Jest is configured but 
 
 Two Django apps under `backend/`:
 
-- **`api/`** — Game/session persistence and LucidTree proxying. `AnalyzeView` and `WinrateView` forward requests to LucidTree via a module-level `httpx.Client` singleton (see `get_http_client()` / `close_http_client()`). `AnalysisSessionCreateView` deduplicates: if the latest session for a game has the same `analysis_config`, it overwrites results in-place rather than inserting a new row.
+- **`api/`** — Game/session persistence and LucidTree proxying. `AnalyzeView` and `WinrateView` forward requests to LucidTree via a module-level `httpx.Client` singleton (see `get_http_client()` / `close_http_client()`) in `forward_to_lucidtree()`, which passes LucidTree's 400/429 replies (and `Retry-After`) through and maps everything else non-2xx to 502/504. Both views are throttled per user (`ScopedRateThrottle`), and the frontend retries 429s (`postWithRateLimitRetry` in `api.ts`). `AnalysisSessionCreateView` deduplicates: if the latest session for a game has the same `analysis_config`, it overwrites results in-place rather than inserting a new row.
 - **`auth/`** — Email-based registration, JWT login, and user preferences. `CustomTokenObtainPairSerializer` embeds `user` metadata and `analysis_config` into the JWT payload so `AuthContext` can hydrate state without an extra DB round-trip on load.
 
 ### Key API Endpoints
@@ -133,6 +133,8 @@ Go moves are stored internally as `[row, col]` pairs but the LucidTree API uses 
 - `SECRET_KEY` — Django secret key
 - `API_ENDPOINT` — LucidTree API base URL
 - `API_TIMEOUT` — HTTP timeout in seconds (default 30)
+- `LUCIDTREE_SERVICE_KEY` — optional shared secret sent to LucidTree as `X-LucidTree-Service-Key` so its per-IP rate limit doesn't make all LucidGo users share one quota; must match LucidTree's `LUCIDTREE_SERVICE_KEY`
+- `ANALYZE_RATE` / `WINRATE_RATE` / `NUM_PROXIES` — per-user limits on the LucidTree proxy (defaults `600/min`, `60/min`) and the number of reverse proxies in front of the app (default 1)
 - `ENVIRONMENT` — `development` | `production`
 
 **Frontend** (copy `.env.example` → `.env` or `.env.local`):
