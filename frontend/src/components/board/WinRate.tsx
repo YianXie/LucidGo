@@ -45,6 +45,10 @@ const WinRate = ({
     const leadersRef = useRef<("black" | "white")[]>([]);
 
     const dataLength = data?.length ?? 0;
+    // Read inside the memoized plugin, which would otherwise keep the
+    // length from the first render (0) and never draw the move line.
+    const dataLengthRef = useRef(dataLength);
+    dataLengthRef.current = dataLength;
 
     const linePalette = useMemo(() => {
         const black = "#000000";
@@ -228,11 +232,12 @@ const WinRate = ({
 
                     // Draw current-move indicator (teal dashed line)
                     const currentMoveValue = pluginOpts?.currentMove;
+                    const length = dataLengthRef.current;
                     if (
                         currentMoveValue != null &&
-                        dataLength > 0 &&
+                        length > 0 &&
                         currentMoveValue >= 0 &&
-                        currentMoveValue < dataLength
+                        currentMoveValue < length
                     ) {
                         const currentX =
                             xScale.getPixelForValue(currentMoveValue);
@@ -275,7 +280,6 @@ const WinRate = ({
                 },
             },
         ],
-        // eslint-disable-next-line react-hooks/exhaustive-deps
         []
     );
 

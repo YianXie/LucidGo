@@ -89,9 +89,7 @@ const Game = ({
     setSelectedAnalysisSession?: (id: string) => void;
     loadHistorySession?: (id: string) => void;
     historyMenuAnchor?: Element | null;
-    setHistoryMenuAnchor?: React.Dispatch<
-        React.SetStateAction<HTMLElement | null>
-    >;
+    setHistoryMenuAnchor?: (anchor: HTMLElement | null) => void;
     gameBoardRefs: React.MutableRefObject<
         Record<number, GameBoardHandle | null>
     >;
