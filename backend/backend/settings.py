@@ -52,6 +52,19 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
+    # Per-user (or per-IP when logged out) limits on the LucidTree proxy.
+    # LucidTree exempts this backend from its own per-IP limit when
+    # LUCIDTREE_SERVICE_KEY is set, so these are the limits users actually
+    # get. Analyze All sends one /analyze/ request per position, and the
+    # frontend waits and retries when it gets a 429.
+    "DEFAULT_THROTTLE_RATES": {
+        "analyze": os.getenv("ANALYZE_RATE", "600/min"),
+        "winrate": os.getenv("WINRATE_RATE", "60/min"),
+    },
+    # Reverse proxies in front of this app (Render adds one). DRF takes the
+    # client IP from that position in X-Forwarded-For rather than trusting
+    # the whole header, which a client could fill with anything.
+    "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "1")),
 }
 
 SIMPLE_JWT = {
@@ -198,6 +211,9 @@ CORS_ALLOWED_ORIGINS = [
 
 CORS_ALLOW_CREDENTIALS = True
 
+# Let the frontend read how long to wait after a 429.
+CORS_EXPOSE_HEADERS = ["Retry-After"]
+
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -232,3 +248,8 @@ if API_ENDPOINT is None:
     raise RuntimeError("API_ENDPOINT environment variable must be set")
 
 API_TIMEOUT = int(os.getenv("API_TIMEOUT", "30"))  # in seconds
+
+# Shared secret sent to LucidTree in X-LucidTree-Service-Key so it doesn't
+# apply its per-IP rate limit to this backend. Must match LucidTree's
+# LUCIDTREE_SERVICE_KEY. Empty: not sent.
+LUCIDTREE_SERVICE_KEY = os.getenv("LUCIDTREE_SERVICE_KEY", "")

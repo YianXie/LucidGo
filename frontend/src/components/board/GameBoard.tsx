@@ -1,4 +1,4 @@
-import api from "@/api";
+import { postWithRateLimitRetry } from "@/api";
 import board_bg from "@/assets/images/board/board-bg.png";
 import placeStoneSoundInstance from "@/assets/sounds/placeStoneSoundInstance";
 import Upload from "@/components/common/Upload";
@@ -14,6 +14,7 @@ import {
 import { buildAnalysisRequest } from "@/utils/buildAnalysisRequest";
 import { getContrastColor } from "@/utils/compareColors";
 import { parseGtpBoardPoint, toRowColFormat } from "@/utils/coordinates";
+import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -40,7 +41,7 @@ type AIMoveResult =
     | { kind: "move"; move: [string, [number, number]] }
     | { kind: "pass" }
     | { kind: "resign" }
-    | { kind: "error" };
+    | { kind: "error"; message?: string };
 
 export type AnalysisOverlay = {
     analysisData: (AnalysisResult | null)[] | null;
@@ -508,8 +509,12 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                     return;
                 }
                 setLiveMoves(movesRef.current.slice(0, -1));
+                const reason =
+                    result.kind === "error" && result.message
+                        ? ` (${result.message})`
+                        : "";
                 toast.error(
-                    "The AI couldn't respond, so your last move was undone. Please try again."
+                    `The AI couldn't respond${reason}, so your last move was undone. Please try again.`
                 );
             });
         };
@@ -903,7 +908,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 AIColor
             );
             try {
-                const { data } = await api.post<AnalysisResult>(
+                const { data } = await postWithRateLimitRetry<AnalysisResult>(
                     POST_ANALYSIS_URL,
                     request
                 );
@@ -925,7 +930,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 return { kind: "move", move: [AIColor, [row, col]] };
             } catch (error) {
                 console.error("Error while getting AI move:", error);
-                return { kind: "error" };
+                return { kind: "error", message: getErrorMessage(error) };
             }
         };
 
