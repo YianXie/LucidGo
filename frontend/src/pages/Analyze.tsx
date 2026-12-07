@@ -160,14 +160,25 @@ const Demo = () => {
     useEffect(() => {
         games.forEach((board, i) => {
             if (board.source === "none") return;
-            if (board.gameData && board.gameData.moves.length > 0) return;
+            // Already parsed (even a zero-move game) or a parse is in flight:
+            // re-running would re-POST the same SGF on every state update.
+            if (board.gameData || board.loading) return;
 
             if (board.source === "sample") {
                 getGameData(SGF_SAMPLE, i);
             } else if (board.source === "file" && board.file) {
+                updateGame(i, { loading: true, loadedValue: null });
                 const reader = new FileReader();
                 reader.onload = (e) =>
                     getGameData(e.target?.result as string, i);
+                reader.onerror = () => {
+                    toast.error("Could not read the selected file");
+                    updateGame(i, {
+                        loading: false,
+                        source: "none",
+                        file: null,
+                    });
+                };
                 reader.readAsText(board.file);
             }
         });
@@ -203,7 +214,11 @@ const Demo = () => {
 
     const saveAnalysisSession = async (
         gameIndex: number,
-        savedGameID: string = ""
+        savedGameID: string = "",
+        // Pass freshly computed results explicitly: `games` here is the render
+        // snapshot, so reading analysisData from it right after updateGame()
+        // returns the previous (often empty) results.
+        results?: (AnalysisResult | null)[]
     ): Promise<HistoryAnalysisSession | null> => {
         const game = games[gameIndex];
         if (!game.gameID && !savedGameID) {
@@ -216,7 +231,7 @@ const Demo = () => {
                 `${GAMES_URL}${game.gameID ?? savedGameID}/analyses/`,
                 {
                     analysis_config: game.analysisConfig,
-                    results: game.analysisData ?? [],
+                    results: results ?? game.analysisData ?? [],
                 }
             );
             return data;
@@ -246,6 +261,9 @@ const Demo = () => {
         } catch (error) {
             toast.error("Invalid .sgf file");
             console.error("Error while fetching game data:", error);
+            // Return the board to the upload screen so the rejected file is
+            // not picked up again by the file-reading effect.
+            updateGame(gameIndex, { source: "none", file: null });
         } finally {
             updateGame(gameIndex, { loading: false });
         }
@@ -386,9 +404,9 @@ const Demo = () => {
                 analysisResults.length === gameData.moves.length + 1;
             if (fullyAnalyzed) {
                 if (games[gameIndex].gameID) {
-                    await saveAnalysisSession(gameIndex);
+                    await saveAnalysisSession(gameIndex, "", analysisResults);
                 } else if (autoSaveEnabled) {
-                    await onSaveGame(gameIndex, true);
+                    await onSaveGame(gameIndex, true, analysisResults);
                 }
             }
         },
@@ -431,7 +449,8 @@ const Demo = () => {
 
     const onSaveGame = async (
         gameIndex: number,
-        forceSaveAnalysisSession: boolean = false
+        forceSaveAnalysisSession: boolean = false,
+        results?: (AnalysisResult | null)[]
     ) => {
         const game = games[gameIndex];
         if (!game || !game.gameData) return null;
@@ -442,7 +461,7 @@ const Demo = () => {
             return null;
         }
         if (forceSaveAnalysisSession)
-            await saveAnalysisSession(gameIndex, savedGameID);
+            await saveAnalysisSession(gameIndex, savedGameID, results);
 
         toast.success("Game saved");
         return savedGameID;
@@ -517,6 +536,17 @@ const Demo = () => {
             animationTimerRef.current = null;
             setDeletingGameIndex(null);
             setGames((prev) => prev.filter((_, i) => i !== gameIndex));
+            // Index-based UI state must follow the boards that shift up,
+            // otherwise it points at the wrong board or past the end.
+            setSelectedGameIndex((prev) =>
+                prev
+                    .filter((i) => i !== gameIndex)
+                    .map((i) => (i > gameIndex ? i - 1 : i))
+            );
+            setCurrentSettingsIndex((prev) =>
+                prev > gameIndex ? prev - 1 : prev === gameIndex ? 0 : prev
+            );
+            delete gameBoardRefs.current[games.length - 1];
         }, ANIMATION_MS);
     };
 
@@ -535,6 +565,9 @@ const Demo = () => {
             setCreatingGameIndex(null);
         }, ANIMATION_MS);
     };
+
+    // Fall back to the first board if the settings target was just removed.
+    const settingsBoard = games[currentSettingsIndex] ?? games[0];
 
     // Require at least two initialized and non-live games to compare
     const compareOk =
@@ -599,7 +632,7 @@ const Demo = () => {
                 >
                     {games.map((game, gameIndex) => (
                         <Game
-                            key={gameIndex}
+                            key={game.boardId}
                             gameIndex={gameIndex}
                             gameState={game}
                             updateGame={(update: Partial<GameState>) =>
@@ -608,7 +641,8 @@ const Demo = () => {
                             selectedGameIndex={selectedGameIndex}
                             selectedGameSGF={
                                 selectedGameIndex.length > 0
-                                    ? games[selectedGameIndex[0]].sgfContent
+                                    ? (games[selectedGameIndex[0]]
+                                          ?.sgfContent ?? null)
                                     : null
                             }
                             onSelectGame={(checked: boolean) => {
@@ -808,9 +842,7 @@ const Demo = () => {
                     }}
                 >
                     <AnalysisConfigFields
-                        analysisConfig={
-                            games[currentSettingsIndex].draftAnalysisConfig
-                        }
+                        analysisConfig={settingsBoard.draftAnalysisConfig}
                         setAnalysisConfig={(config: AnalysisConfig) =>
                             updateGame(currentSettingsIndex, {
                                 draftAnalysisConfig: config,
@@ -840,10 +872,7 @@ const Demo = () => {
                                             currentSettingsIndex
                                         )
                                     }
-                                    disabled={
-                                        games[currentSettingsIndex].gameData ===
-                                        null
-                                    }
+                                    disabled={settingsBoard.gameData === null}
                                     fullWidth
                                     sx={{
                                         "&:hover": {
@@ -864,10 +893,7 @@ const Demo = () => {
                                             currentSettingsIndex
                                         )
                                     }
-                                    disabled={
-                                        games[currentSettingsIndex].gameData ===
-                                        null
-                                    }
+                                    disabled={settingsBoard.gameData === null}
                                     fullWidth
                                 >
                                     Save
@@ -878,7 +904,7 @@ const Demo = () => {
                     <Button
                         variant="contained"
                         onClick={() => onGenerateWinrate(currentSettingsIndex)}
-                        disabled={games[currentSettingsIndex].gameData === null}
+                        disabled={settingsBoard.gameData === null}
                         fullWidth
                     >
                         Generate Winrate
@@ -888,7 +914,7 @@ const Demo = () => {
                         onClick={() =>
                             onAnalyzeCurrentMove(currentSettingsIndex)
                         }
-                        disabled={games[currentSettingsIndex].gameData === null}
+                        disabled={settingsBoard.gameData === null}
                         fullWidth
                     >
                         Analyze Current Move
@@ -896,7 +922,7 @@ const Demo = () => {
                     <Button
                         variant="contained"
                         onClick={() => onAnalyzeAllMoves(currentSettingsIndex)}
-                        disabled={games[currentSettingsIndex].gameData === null}
+                        disabled={settingsBoard.gameData === null}
                         fullWidth
                     >
                         Analyze All Moves
