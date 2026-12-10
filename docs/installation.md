@@ -109,7 +109,9 @@ make run-all
 
 > It runs all three servers in your current terminal, any terminal, with each line labeled by
 > server; Ctrl-C stops them all. It expects LucidTree checked out next to LucidGo
-> (`../LucidTree`); set `LUCIDTREE_DIR=/path/to/LucidTree` otherwise.
+> (`../LucidTree`); set `LUCIDTREE_DIR=/path/to/LucidTree` otherwise. Once all three are up it
+> opens the frontend in Google Chrome (the default browser if Chrome isn't installed); set
+> `RUN_ALL_BROWSER="Firefox"` for another app, or `RUN_ALL_BROWSER=none` to turn that off.
 
 > The frontend will be hosted on `http://localhost:5173`
 > The backend will be hosted on `http://localhost:8000`

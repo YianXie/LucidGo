@@ -2,9 +2,13 @@
 # Run the LucidGo backend, the frontend and the LucidTree API together in the
 # current terminal, with each line of output prefixed by its server's name.
 # Works in any terminal. Ctrl-C stops all three; if one exits, the others stop too.
+# Once all three answer HTTP, the frontend opens in Google Chrome (or the default
+# browser if Chrome isn't installed).
 #
 # The LucidTree checkout defaults to a sibling of this repo; override with
 #   LUCIDTREE_DIR=/path/to/LucidTree
+# Pick another browser app, or turn the auto-open off, with
+#   RUN_ALL_BROWSER="Firefox"   /   RUN_ALL_BROWSER=none
 #
 # Written for the bash 3.2 that ships with macOS (no `wait -n`).
 set -uo pipefail
@@ -17,12 +21,21 @@ if [[ ! -d "$LUCIDTREE_DIR" ]]; then
     exit 1
 fi
 
+BACKEND_URL="http://localhost:8000"
+FRONTEND_URL="http://localhost:5173"
+LUCIDTREE_URL="http://localhost:9000"
+BROWSER_APP="${RUN_ALL_BROWSER-Google Chrome}"
+READY_TIMEOUT="${RUN_ALL_READY_TIMEOUT:-180}"
+
 export PYTHONUNBUFFERED=1
 pids=()
 
 # prefix NAME COLOR: copy stdin to stdout with a colored "[NAME]" on each line.
 prefix() {
     local label
+    # Ignore Ctrl-C: keep relaying until the server closes its output, so its
+    # shutdown messages still show up.
+    trap '' INT
     if [[ -t 1 ]]; then
         label=$(printf '\033[%sm%-9s\033[0m' "$2" "[$1]")
     else
@@ -42,39 +55,87 @@ start() {
 }
 
 
+# alive: succeed if any server's process group still has a process in it.
+alive() {
+    local pid
+    for pid in "${pids[@]}"; do
+        kill -0 -- "-$pid" 2>/dev/null && return 0
+    done
+    return 1
+}
+
+# signal_all SIG SECONDS: send SIG to every server's process group, then wait up
+# to SECONDS for all of them to exit. Fails if any are still running.
+signal_all() {
+    local sig=$1 tries=$(($2 * 10)) pid
+    for pid in "${pids[@]}"; do
+        kill "-$sig" -- "-$pid" 2>/dev/null
+    done
+    while ((tries-- > 0)); do
+        alive || return 0
+        sleep 0.1
+    done
+    ! alive
+}
+
 stopping=0
 cleanup() {
     [[ $stopping -eq 1 ]] && return
     stopping=1
-    set +m  # no "[1] Interrupt ..." job notices
+    trap '' INT  # a second Ctrl-C must not cut the shutdown short
     echo
     echo "run-all: stopping servers..."
-    local pid
     # Each server runs in its own process group (set -m below), so signalling the
     # group reaches every descendant: runserver's autoreloader, vite, uv's child...
-    for pid in "${pids[@]}"; do
-        kill -INT -- "-$pid" 2>/dev/null
-    done
-    sleep 2
-    for pid in "${pids[@]}"; do
-        kill -TERM -- "-$pid" 2>/dev/null
-    done
+    # Ask nicely, then insist, so nothing is left holding a port.
+    signal_all INT 5 || signal_all TERM 3 || {
+        echo "run-all: servers did not stop; killing them." >&2
+        signal_all KILL 2
+    }
     wait 2>/dev/null
+    echo "run-all: all servers stopped."
 }
 trap 'cleanup; exit 130' INT TERM
 trap cleanup EXIT
 
-# Job control: give each background server its own process group, and keep
-# SIGINT un-ignored in it (a non-interactive shell would otherwise ignore it).
+# Job control, only while starting the servers: it gives each one its own process
+# group and keeps SIGINT un-ignored in it (a non-interactive shell would otherwise
+# ignore it). It must be off again before the loop below: with it on, every
+# foreground command (the loop's `sleep`, `curl`) runs in a process group of its
+# own that the terminal hands Ctrl-C to, so the script never sees it. macOS's
+# bash 3.2 then just runs the next iteration, and Ctrl-C appears to do nothing.
 set -m
-
 start backend   32 "$ROOT/backend"  env -u VIRTUAL_ENV -u VIRTUAL_ENV_PROMPT uv run python manage.py runserver
 start frontend  36 "$ROOT/frontend" npm run dev
 start lucidtree 35 "$LUCIDTREE_DIR" env -u VIRTUAL_ENV -u VIRTUAL_ENV_PROMPT make runserver
+set +m
 
-echo "run-all: backend http://localhost:8000, frontend http://localhost:5173, LucidTree http://localhost:9000 (Ctrl-C to stop)"
+echo "run-all: backend $BACKEND_URL, frontend $FRONTEND_URL, LucidTree $LUCIDTREE_URL (Ctrl-C to stop)"
 
-# Stop everything as soon as any one server exits.
+# up URL: succeed once something answers HTTP at URL (any status, even a 404).
+up() {
+    curl -s -o /dev/null --max-time 2 "$1"
+}
+
+# open_frontend: open the frontend in $BROWSER_APP, else the default browser.
+open_frontend() {
+    case "$BROWSER_APP" in
+        "" | none | 0 | false | off) return ;;
+    esac
+    echo "run-all: all servers are up; opening $FRONTEND_URL"
+    if command -v open >/dev/null 2>&1; then  # macOS
+        open -a "$BROWSER_APP" "$FRONTEND_URL" 2>/dev/null || open "$FRONTEND_URL"
+    elif command -v xdg-open >/dev/null 2>&1; then
+        xdg-open "$FRONTEND_URL" >/dev/null 2>&1 &
+    else
+        echo "run-all: no way to open a browser here; visit $FRONTEND_URL" >&2
+    fi
+}
+
+# Stop everything as soon as any one server exits; open the browser once all
+# three are answering.
+opened=0
+started=$SECONDS
 while :; do
     for pid in "${pids[@]}"; do
         if ! kill -0 "$pid" 2>/dev/null; then
@@ -82,5 +143,14 @@ while :; do
             exit 1
         fi
     done
+    if [[ $opened -eq 0 ]]; then
+        if up "$BACKEND_URL/api/health/" && up "$FRONTEND_URL/" && up "$LUCIDTREE_URL/"; then
+            opened=1
+            open_frontend
+        elif ((SECONDS - started > READY_TIMEOUT)); then
+            opened=1
+            echo "run-all: servers not all up after ${READY_TIMEOUT}s; not opening a browser." >&2
+        fi
+    fi
     sleep 1
 done

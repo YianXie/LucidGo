@@ -18,7 +18,7 @@ make format      # ruff format + isort + prettier
 make security    # pip-audit + bandit + npm audit
 make ci-local    # Full CI pipeline locally
 make clean       # Remove caches and build artifacts
-make run-all     # Run backend + frontend + LucidTree in the current terminal, prefixed output (Ctrl-C stops all)
+make run-all     # Run backend + frontend + LucidTree in the current terminal, prefixed output (Ctrl-C stops all); opens the frontend in Chrome once all are up (`RUN_ALL_BROWSER=none` to skip)
 ```
 
 ### Backend (Django)
