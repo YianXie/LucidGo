@@ -1,5 +1,5 @@
 import { postWithRateLimitRetry } from "@/api";
-import board_bg from "@/assets/images/board/board-bg.png";
+import board_bg from "@/assets/images/board/board-bg.webp";
 import placeStoneSoundInstance from "@/assets/sounds/placeStoneSoundInstance";
 import Upload from "@/components/common/Upload";
 import { BOARD_SIZE, GTP_LETTERS, POST_ANALYSIS_URL } from "@/constants";

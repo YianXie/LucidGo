@@ -122,6 +122,21 @@
     margin-bottom: 0;
 }
 
+.prose table {
+    display: block;
+    overflow-x: auto;
+}
+
+.prose th,
+.prose td {
+    padding: 0.25rem 0.75rem;
+}
+
+.prose td code,
+.prose blockquote code {
+    overflow-wrap: anywhere;
+}
+
 .prose strong {
     font-weight: 600;
 }

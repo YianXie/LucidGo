@@ -222,6 +222,8 @@ const Game = ({
                             })
                         }
                         sx={{
+                            flex: 1,
+                            minWidth: 0,
                             "& .MuiInput-underline:before": {
                                 borderBottom: "none",
                             },

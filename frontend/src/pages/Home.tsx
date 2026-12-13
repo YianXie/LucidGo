@@ -11,7 +11,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useNavigate } from "react-router-dom";
 
-import demoPicture from "../assets/images/home/demo.png";
+import demoPicture from "../assets/images/home/demo.webp";
 import useHover from "../hooks/useHover";
 import usePageTitle from "../hooks/usePageTitle";
 
@@ -113,6 +113,9 @@ const Home = () => {
                             component="img"
                             image={demoPicture}
                             alt="demo picture"
+                            width={1200}
+                            height={1197}
+                            decoding="async"
                             sx={{
                                 width: "100%",
                                 height: "auto",

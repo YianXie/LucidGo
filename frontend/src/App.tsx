@@ -1,19 +1,22 @@
+import { lazy } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import ProtectedRoute from "./components/common/ProtectedRoute";
 import Layout from "./components/layout/Layout";
-import Analyze from "./pages/Analyze";
-import Compare from "./pages/Compare";
-import Demo from "./pages/Demo";
-import Docs from "./pages/Docs";
 import Home from "./pages/Home";
 import NotFoundPage from "./pages/NotFoundPage";
-import SelfPlay from "./pages/SelfPlay";
-import Settings from "./pages/Settings";
-import Login from "./pages/auth/Login";
-import Logout from "./pages/auth/Logout";
-import Profile from "./pages/auth/Profile";
-import Register from "./pages/auth/Register";
+
+// Route pages load on demand so the first visit downloads less JavaScript.
+const Analyze = lazy(() => import("./pages/Analyze"));
+const Compare = lazy(() => import("./pages/Compare"));
+const Demo = lazy(() => import("./pages/Demo"));
+const Docs = lazy(() => import("./pages/Docs"));
+const SelfPlay = lazy(() => import("./pages/SelfPlay"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Login = lazy(() => import("./pages/auth/Login"));
+const Logout = lazy(() => import("./pages/auth/Logout"));
+const Profile = lazy(() => import("./pages/auth/Profile"));
+const Register = lazy(() => import("./pages/auth/Register"));
 
 const App = () => {
     return (

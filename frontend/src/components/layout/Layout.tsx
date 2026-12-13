@@ -1,5 +1,7 @@
 import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
 import { useTheme } from "@mui/material/styles";
+import { Suspense } from "react";
 import { Outlet } from "react-router-dom";
 import { Bounce, ToastContainer } from "react-toastify";
 
@@ -31,7 +33,23 @@ const Layout = () => {
                     overflowY: "auto",
                 }}
             >
-                <Outlet />
+                <Suspense
+                    fallback={
+                        <Box
+                            sx={{
+                                flex: 1,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                minHeight: "60vh",
+                            }}
+                        >
+                            <CircularProgress aria-label="Loading page" />
+                        </Box>
+                    }
+                >
+                    <Outlet />
+                </Suspense>
             </Box>
 
             <ToastContainer

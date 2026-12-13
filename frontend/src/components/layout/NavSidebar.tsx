@@ -30,6 +30,15 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import logo from "/logo.png";
 
+// Visible outline for keyboard users (the default ripple is too faint).
+const focusRing = {
+    "&.Mui-focusVisible": {
+        outline: "2px solid",
+        outlineColor: "primary.main",
+        outlineOffset: 2,
+    },
+};
+
 const NavSidebar = () => {
     const navigate = useNavigate();
     const location = useLocation();
@@ -104,8 +113,18 @@ const NavSidebar = () => {
                         <IconButton
                             size="medium"
                             onClick={() => navigate(item.path)}
+                            aria-current={
+                                isActive(item.path) ? "page" : undefined
+                            }
                             sx={{
                                 borderRadius: "50%",
+                                color: isActive(item.path)
+                                    ? "primary.main"
+                                    : undefined,
+                                bgcolor: isActive(item.path)
+                                    ? (t) => alpha(t.palette.primary.main, 0.12)
+                                    : undefined,
+                                ...focusRing,
                             }}
                         >
                             {item.icon}
@@ -123,7 +142,7 @@ const NavSidebar = () => {
                 >
                     <IconButton
                         onClick={(e) => setAccountAnchor(e.currentTarget)}
-                        sx={{ p: 0.5 }}
+                        sx={{ p: 0.5, ...focusRing }}
                     >
                         <Avatar
                             sizes="small"
