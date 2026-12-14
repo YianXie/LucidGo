@@ -1,10 +1,11 @@
 # Makefile for LucidGo project
 
-.PHONY: help install test lint format security ci-local run-all clean
+.PHONY: help setup install test lint format security ci-local run-all clean
 
 # Default target
 help:
 	@echo "Available commands:"
+	@echo "  setup        - One-time setup: install everything, clone LucidTree, download models"
 	@echo "  install      - Install all dependencies"
 	@echo "  test         - Run all tests"
 	@echo "  lint         - Run linting checks"
@@ -13,6 +14,10 @@ help:
 	@echo "  ci-local     - Run all CI checks locally"
 	@echo "  run-all      - Run all servers in this terminal (Ctrl-C stops all)"
 	@echo "  clean        - Clean up generated files"
+
+# One-time local setup (see scripts/setup.sh); then `make run-all`
+setup:
+	@./scripts/setup.sh
 
 # Install dependencies
 install:

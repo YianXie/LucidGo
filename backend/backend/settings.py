@@ -12,7 +12,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv()
 
 
-ENVIRONMENT = os.getenv("ENVIRONMENT", "production")
+# LucidGo is meant to run locally, so "development" is the default. Set
+# ENVIRONMENT=production (plus SECRET_KEY) only to expose it on a network.
+ENVIRONMENT = os.getenv("ENVIRONMENT") or "development"
 
 
 # Project Settings
@@ -37,8 +39,7 @@ else:
 ALLOWED_HOSTS = [
     "localhost",
     "127.0.0.1",
-    "api.lucidgo.org",
-    "lucidgo-backend.onrender.com",
+    *[h for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h],
 ]
 
 
@@ -52,19 +53,6 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
-    # Per-user (or per-IP when logged out) limits on the LucidTree proxy.
-    # LucidTree exempts this backend from its own per-IP limit when
-    # LUCIDTREE_SERVICE_KEY is set, so these are the limits users actually
-    # get. Analyze All sends one /analyze/ request per position, and the
-    # frontend waits and retries when it gets a 429.
-    "DEFAULT_THROTTLE_RATES": {
-        "analyze": os.getenv("ANALYZE_RATE", "600/min"),
-        "winrate": os.getenv("WINRATE_RATE", "60/min"),
-    },
-    # Reverse proxies in front of this app (Render adds one). DRF takes the
-    # client IP from that position in X-Forwarded-For rather than trusting
-    # the whole header, which a client could fill with anything.
-    "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "1")),
 }
 
 SIMPLE_JWT = {
@@ -89,8 +77,6 @@ INSTALLED_APPS = [
     "corsheaders",
 ]
 
-USE_X_FORWARDED_HOST = True
-
 # Middleware Settings
 
 MIDDLEWARE = [
@@ -102,17 +88,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "whitenoise.middleware.WhiteNoiseMiddleware",
 ]
-
-STORAGES = {
-    "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
-    },
-    "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
-    },
-}
 
 ROOT_URLCONF = "backend.urls"
 
@@ -136,27 +112,13 @@ WSGI_APPLICATION = "backend.wsgi.application"
 
 # Database Settings
 
-if ENVIRONMENT == "development":
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
-        }
+# A local SQLite file (backend/db.sqlite3), created by `manage.py migrate`.
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
     }
-else:
-    import dj_database_url
-
-    DATABASE_URL = os.getenv("DATABASE_URL")
-    if DATABASE_URL is None:
-        raise RuntimeError("DATABASE_URL environment variable must be set")
-
-    DATABASES = {
-        "default": dj_database_url.parse(  # type: ignore
-            DATABASE_URL,
-            conn_max_age=600,
-            conn_health_checks=True,
-        )
-    }
+}
 
 
 # Authentication Settings
@@ -194,19 +156,12 @@ STATIC_URL = "/static/"
 
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-STATICFILES_DIRS = [
-    BASE_DIR / "static",
-]
-
 
 # CORS/CSRF Settings
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://api.lucidgo.org",
-    "https://www.lucidgo.org",
-    "https://lucidgo-backend.onrender.com",
 ]
 
 CORS_ALLOW_CREDENTIALS = True
@@ -217,8 +172,6 @@ CORS_EXPOSE_HEADERS = ["Retry-After"]
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://*.lucidgo.org",
-    "https://lucidgo-backend.onrender.com",
 ]
 
 
@@ -243,13 +196,9 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024 * 10
 
 # API Settings
 
-API_ENDPOINT = os.getenv("API_ENDPOINT")
-if API_ENDPOINT is None:
-    raise RuntimeError("API_ENDPOINT environment variable must be set")
+# Where the LucidTree API runs (`make runserver` in LucidTree uses port 9000).
+API_ENDPOINT = (os.getenv("API_ENDPOINT") or "http://localhost:9000").rstrip("/")
 
-API_TIMEOUT = int(os.getenv("API_TIMEOUT", "30"))  # in seconds
-
-# Shared secret sent to LucidTree in X-LucidTree-Service-Key so it doesn't
-# apply its per-IP rate limit to this backend. Must match LucidTree's
-# LUCIDTREE_SERVICE_KEY. Empty: not sent.
-LUCIDTREE_SERVICE_KEY = os.getenv("LUCIDTREE_SERVICE_KEY", "")
+# In seconds. Long MCTS searches on a laptop CPU can take a while; LucidTree
+# stops each /analyze/ request after 100 s by default.
+API_TIMEOUT = int(os.getenv("API_TIMEOUT") or "120")

@@ -39,91 +39,40 @@ Using Go AI is simple, but understanding the factors that affect its performance
 
 ## Getting Started
 
+LucidGo runs on your own computer: there is no hosted version, because the AI engine needs real computing power. Setup takes three commands.
+
 ### Prerequisites
 
-* Python 3.12
-* Node.js 18+ (Node 20 recommended) and npm
+* [git](https://git-scm.com/)
+* [uv](https://docs.astral.sh/uv/) (Python manager; it installs the right Python for you): `curl -LsSf https://astral.sh/uv/install.sh | sh`
+* [Node.js](https://nodejs.org) 22.12 or newer (`brew install node` on macOS)
 
-To verify your installation:
-
-```bash
-# Check Node.js and npm versions
-node -v && npm -v
-
-# Check Python and pip versions
-python --version && pip --version
-```
-
-### Backend Setup
+### Quickstart
 
 ```bash
-# Clone the repository
-git clone https://github.com/YianXie/LucidGo
-cd LucidGo
-
-# Install backend dependencies
-cd backend
-uv sync --dev
-
-# Activate virtual environment
-source .venv/bin/activate
-
-# Run database migrations
-python manage.py migrate
-
-# Start the development server
-python manage.py runserver
+git clone https://github.com/YianXie/LucidGo && cd LucidGo
+make setup     # install everything, clone LucidTree next to LucidGo, download the models
+make run-all   # start all three servers; opens http://localhost:5173
 ```
 
-The API listens on `http://localhost:8000` and `http://127.0.0.1:8000`.
+`make setup` is safe to re-run. It clones [LucidTree](https://github.com/YianXie/LucidTree) into `../LucidTree` (set `LUCIDTREE_DIR=/path/to/LucidTree` to use another checkout), creates a local SQLite database, and downloads the v1, v2 and v3 model checkpoints (about 20 MB each) from [Hugging Face](https://huggingface.co/YianXie/LucidTree).
 
-Create `backend/.env` following the values listed in [Environment Variables](#environment-variables) before running the server.
+`make run-all` runs the frontend (`:5173`), the backend (`:8000`) and LucidTree (`:9000`) in one terminal; Ctrl-C stops them all. Accounts you register are stored only in `backend/db.sqlite3`.
 
-### Frontend Setup
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The SPA is served from `http://localhost:5173`.
-
-Create `frontend/.env.local` (or `.env`) with the keys in [Environment Variables](#environment-variables) before starting Vite.
-
-## Environment Variables
-
-Create a `.env` file in `backend/`:
-
-```bash
-ENVIRONMENT=""          # the environment where your backend is running, use 'development' for local dev
-SECRET_KEY=""           # your Django secret_key, can be regenerated if needed
-
-# LucidTree API Configuration
-API_ENDPOINT=""        # URL of your LucidTree process
-API_TIMEOUT=30         # Timeout in seconds for API requests (default: 30)
-```
-
-Create a `.env` file in `frontend/`:
-
-```bash
-VITE_ENVIRONMENT=""    # the environment (default is 'development')
-VITE_API_URL=""        # the URL where your backend (Django REST Framework) runs
-```
-
-> The backend falls back to SQLite when `ENVIRONMENT=development`. Provide `DB_URL` for production or local PostgreSQL.
+No `.env` file is needed. See [docs/installation.md](docs/installation.md) for the optional settings and for starting each server by hand.
 
 ## Developer Tooling
 
 ### Makefile Commands
 
+* `make setup` – one-time setup of LucidGo and LucidTree (see [Quickstart](#quickstart))
+* `make run-all` — run the frontend, backend and LucidTree together
 * `make install` – install backend and frontend dependencies
 * `make lint` – run Ruff and frontend ESLint checks
 * `make format` – apply Ruff format, isort, and Prettier
-* `make security` – run Safety and Bandit plus `npm audit`
+* `make security` – run pip-audit and Bandit plus `npm audit`
 * `make test` – execute Django test suite
 * `make ci-local` – replicate CI pipeline locally (`scripts/ci-local.sh`)
-* `make run-all` — run all apps, including frontend, backend, and the AI
 * `make clean` – prune caches and build artifacts
 
 ## API Surface

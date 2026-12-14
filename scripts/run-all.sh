@@ -17,7 +17,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LUCIDTREE_DIR="${LUCIDTREE_DIR:-$(cd "$ROOT/.." && pwd)/LucidTree}"
 
 if [[ ! -d "$LUCIDTREE_DIR" ]]; then
-    echo "run-all: LucidTree not found at $LUCIDTREE_DIR (set LUCIDTREE_DIR=...)." >&2
+    echo "run-all: LucidTree not found at $LUCIDTREE_DIR. Run \`make setup\` first" >&2
+    echo "         (or set LUCIDTREE_DIR=... to an existing checkout)." >&2
+    exit 1
+fi
+if [[ ! -f "$ROOT/backend/db.sqlite3" || ! -d "$ROOT/frontend/node_modules" ]] ||
+    ! ls "$LUCIDTREE_DIR"/models/*.pt >/dev/null 2>&1; then
+    echo "run-all: not set up yet (no database, node_modules or LucidTree model). Run \`make setup\` first." >&2
     exit 1
 fi
 
@@ -105,7 +111,8 @@ trap cleanup EXIT
 # own that the terminal hands Ctrl-C to, so the script never sees it. macOS's
 # bash 3.2 then just runs the next iteration, and Ctrl-C appears to do nothing.
 set -m
-start backend   32 "$ROOT/backend"  env -u VIRTUAL_ENV -u VIRTUAL_ENV_PROMPT uv run python manage.py runserver
+# The backend applies any new migrations (e.g. after a `git pull`) before starting.
+start backend   32 "$ROOT/backend"  env -u VIRTUAL_ENV -u VIRTUAL_ENV_PROMPT sh -c 'uv run python manage.py migrate --no-input && exec uv run python manage.py runserver'
 start frontend  36 "$ROOT/frontend" npm run dev
 start lucidtree 35 "$LUCIDTREE_DIR" env -u VIRTUAL_ENV -u VIRTUAL_ENV_PROMPT make runserver
 set +m

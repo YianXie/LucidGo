@@ -4,13 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-LucidGo is a Go game analysis web app. Users upload SGF files, navigate moves on an interactive board, and request AI-powered position analysis (win rates, top moves, policy heatmaps) backed by a LucidTree API.
+LucidGo is a Go game analysis web app. There is no hosted deployment: users run LucidGo and LucidTree locally (`make setup`, then `make run-all`), so defaults target localhost and there is no rate limiting. Users upload SGF files, navigate moves on an interactive board, and request AI-powered position analysis (win rates, top moves, policy heatmaps) backed by a LucidTree API.
 
 ## Common Commands
 
 All top-level `make` targets coordinate both backend and frontend:
 
 ```bash
+make setup       # One-time local setup (scripts/setup.sh): clone ../LucidTree if missing, install all three, migrate, download LucidTree checkpoints
 make install     # uv sync --dev (backend) + npm install (frontend)
 make test        # Django test suite
 make lint        # ruff check + eslint
@@ -18,7 +19,7 @@ make format      # ruff format + isort + prettier
 make security    # pip-audit + bandit + npm audit
 make ci-local    # Full CI pipeline locally
 make clean       # Remove caches and build artifacts
-make run-all     # Run backend + frontend + LucidTree in the current terminal, prefixed output (Ctrl-C stops all); opens the frontend in Chrome once all are up (`RUN_ALL_BROWSER=none` to skip)
+make run-all     # Run backend + frontend + LucidTree in the current terminal, prefixed output (Ctrl-C stops all); migrates the backend first, refuses to start before `make setup`, and opens the frontend in Chrome once all are up (`RUN_ALL_BROWSER=none` to skip)
 ```
 
 ### Backend (Django)
@@ -69,7 +70,7 @@ npm run test         # Jest (no test files exist yet — Jest is configured but 
 
 Two Django apps under `backend/`:
 
-- **`api/`** — Game/session persistence and LucidTree proxying. `AnalyzeView` and `WinrateView` forward requests to LucidTree via a module-level `httpx.Client` singleton (see `get_http_client()` / `close_http_client()`) in `forward_to_lucidtree()`, which passes LucidTree's 400/429 replies (and `Retry-After`) through and maps everything else non-2xx to 502/504. Both views are throttled per user (`ScopedRateThrottle`), and the frontend retries 429s (`postWithRateLimitRetry` in `api.ts`). `AnalysisSessionCreateView` deduplicates: if the latest session for a game has the same `analysis_config`, it overwrites results in-place rather than inserting a new row.
+- **`api/`** — Game/session persistence and LucidTree proxying. `AnalyzeView` and `WinrateView` forward requests to LucidTree via a module-level `httpx.Client` singleton (see `get_http_client()` / `close_http_client()`) in `forward_to_lucidtree()`, which passes LucidTree's 400/429 replies (and `Retry-After`) through and maps everything else non-2xx to 502/504. Nothing is rate-limited now, but the frontend still retries 429s (`postWithRateLimitRetry` in `api.ts`). `AnalysisSessionCreateView` deduplicates: if the latest session for a game has the same `analysis_config`, it overwrites results in-place rather than inserting a new row.
 - **`auth/`** — Email-based registration, JWT login, and user preferences. `CustomTokenObtainPairSerializer` embeds `user` metadata and `analysis_config` into the JWT payload so `AuthContext` can hydrate state without an extra DB round-trip on load.
 
 ### Key API Endpoints
@@ -130,15 +131,16 @@ Go moves are stored internally as `[row, col]` pairs but the LucidTree API uses 
 
 ## Environment Variables
 
-**Backend** (copy `.env.example` → `.env`):
+All optional; nothing is needed to run locally. The database is always SQLite (`backend/db.sqlite3`).
 
-- `SECRET_KEY` — Django secret key
-- `API_ENDPOINT` — LucidTree API base URL
-- `API_TIMEOUT` — HTTP timeout in seconds (default 30)
-- `LUCIDTREE_SERVICE_KEY` — optional shared secret sent to LucidTree as `X-LucidTree-Service-Key` so its per-IP rate limit doesn't make all LucidGo users share one quota; must match LucidTree's `LUCIDTREE_SERVICE_KEY`
-- `ANALYZE_RATE` / `WINRATE_RATE` / `NUM_PROXIES` — per-user limits on the LucidTree proxy (defaults `600/min`, `60/min`) and the number of reverse proxies in front of the app (default 1)
-- `ENVIRONMENT` — `development` | `production`
+**Backend** (`backend/.env.example` → `.env`):
 
-**Frontend** (copy `.env.example` → `.env` or `.env.local`):
+- `ENVIRONMENT` — `development` (default) | `production` (requires `SECRET_KEY`, turns on HTTPS-only cookies/redirects)
+- `SECRET_KEY` — Django secret key (insecure fallback in development)
+- `API_ENDPOINT` — LucidTree API base URL (default `http://localhost:9000`)
+- `API_TIMEOUT` — HTTP timeout in seconds (default 120; LucidTree's own per-request budget is 100 s)
+- `ALLOWED_HOSTS` — extra hosts, comma-separated (localhost/127.0.0.1 always allowed)
 
-- `VITE_API_URL` — Backend base URL, no trailing slash (e.g., `http://localhost:8000`)
+**Frontend** (`frontend/.env.example` → `.env` or `.env.local`):
+
+- `VITE_API_URL` — Backend base URL, no trailing slash (default `http://localhost:8000`)
