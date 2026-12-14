@@ -156,27 +156,6 @@ class LucidTreeErrorRelayTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), body)
 
-    @override_settings(LUCIDTREE_SERVICE_KEY="s3cret")
-    def test_service_key_is_sent_when_configured(self):
-        _, post = self.post(_reply(200, json={}))
-        self.assertEqual(
-            post.call_args.kwargs["headers"], {"X-LucidTree-Service-Key": "s3cret"}
-        )
-
-    @override_settings(LUCIDTREE_SERVICE_KEY="")
-    def test_service_key_is_not_sent_when_unset(self):
-        _, post = self.post(_reply(200, json={}))
-        self.assertEqual(post.call_args.kwargs["headers"], {})
-
-    def test_proxy_is_rate_limited_per_client(self):
-        from rest_framework.settings import api_settings
-        from rest_framework.throttling import ScopedRateThrottle
-
-        rates = {**api_settings.DEFAULT_THROTTLE_RATES, "analyze": "2/min"}
-        with patch.object(ScopedRateThrottle, "THROTTLE_RATES", rates):
-            codes = [self.post(_reply(200, json={}))[0].status_code for _ in range(3)]
-        self.assertEqual(codes, [200, 200, 429])
-
 
 @override_settings(API_ENDPOINT="http://lucidtree.internal")
 class ModelsProxyTests(TestCase):

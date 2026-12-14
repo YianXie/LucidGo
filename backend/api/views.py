@@ -9,7 +9,6 @@ from rest_framework.permissions import AllowAny  # type: ignore
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request  # type: ignore
 from rest_framework.response import Response  # type: ignore
-from rest_framework.throttling import ScopedRateThrottle  # type: ignore
 from rest_framework.views import APIView  # type: ignore
 from sgfmill import sgf  # type: ignore
 
@@ -20,10 +19,6 @@ from .serializers import (AnalysisSessionCreateSerializer,
                           GameListSerializer)
 
 logger = logging.getLogger(__name__)
-
-# Header LucidTree checks against its LUCIDTREE_SERVICE_KEY to exempt this
-# backend from its per-IP rate limit (all our users share one IP there).
-SERVICE_KEY_HEADER = "X-LucidTree-Service-Key"
 
 # LucidTree replies that are about the request itself, so the browser gets
 # LucidTree's status and message. Anything else non-2xx is our problem: 502.
@@ -62,16 +57,13 @@ def forward_to_lucidtree(
     server errors and unreadable replies become a 502 or 504 with a generic
     message; the details go to the log, not to the browser.
     """
-    headers = {}
-    if settings.LUCIDTREE_SERVICE_KEY:
-        headers[SERVICE_KEY_HEADER] = settings.LUCIDTREE_SERVICE_KEY
     try:
         client = get_http_client()
         url = f"{settings.API_ENDPOINT}{path}"
         if method == "GET":
-            http_response = client.get(url, headers=headers)
+            http_response = client.get(url)
         else:
-            http_response = client.post(url, json=data, headers=headers)
+            http_response = client.post(url, json=data)
     except httpx.TimeoutException:
         logger.warning("LucidTree timed out on %s", path)
         return Response(
@@ -140,8 +132,6 @@ class ModelsView(APIView):
 
 class AnalyzeView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "analyze"
 
     def post(self, request: Request) -> Response:
         if not request.data:
@@ -154,8 +144,6 @@ class AnalyzeView(APIView):
 
 class WinrateView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "winrate"
 
     def post(self, request: Request) -> Response:
         if not request.data:

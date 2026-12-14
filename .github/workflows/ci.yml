@@ -13,20 +13,6 @@ jobs:
         name: Backend Tests
         runs-on: ubuntu-latest
 
-        services:
-            postgres:
-                image: postgres:15
-                env:
-                    POSTGRES_PASSWORD: postgres
-                    POSTGRES_DB: test_db
-                options: >-
-                    --health-cmd pg_isready
-                    --health-interval 10s
-                    --health-timeout 5s
-                    --health-retries 5
-                ports:
-                    - 5432:5432
-
         steps:
             - name: Checkout code
               uses: actions/checkout@v4
@@ -43,12 +29,6 @@ jobs:
 
             - name: Run Django tests
               working-directory: ./backend
-              env:
-                  SECRET_KEY: test-secret-key-for-ci
-                  ENVIRONMENT: development
-                  ALLOWED_HOSTS: localhost,127.0.0.1
-                  API_ENDPOINT: ${{ secrets.API_ENDPOINT }}
-                  API_TIMEOUT: 30
               run: |
                   uv run python manage.py makemigrations && uv run python manage.py migrate
                   uv run python manage.py test

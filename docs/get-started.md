@@ -18,7 +18,7 @@ The AI backend is powered by [LucidTree](https://github.com/YianXie/LucidTree), 
 
 ## Who is it for?
 
-- Players who want to review their games or play Go without setting up KataGo or other engines locally.
+- Players who want to review their games with an AI they can tune and inspect.
 - Teachers who need a visual tool to discuss positions with students.
 - Anyone curious about how a Go AI actually evaluates a position.
 
@@ -40,7 +40,7 @@ The request flow is straightforward:
 
 ## Getting started
 
-1. [Install LucidGo](/docs/installation) — set up the backend and frontend on your machine.
+1. [Install LucidGo](/docs/installation) — three commands set up LucidGo and LucidTree on your machine. There is no hosted version.
 2. [Learn how to use it](/docs/how-to-use) — understand the interface and what each setting does.
 3. Upload a game and start analyzing.
 

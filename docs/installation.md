@@ -1,140 +1,104 @@
 # Installation
 
-This guide walks you through setting up LucidGo on your local machine for development.
+LucidGo runs on your own computer. There is no hosted version: the AI engine, [LucidTree](https://github.com/YianXie/LucidTree), needs real computing power, so it runs on your machine instead of a shared server. Setup takes three commands.
 
 ## Prerequisites
 
-You need the following tools installed before starting:
+| Tool                             | Version | Notes                                                                |
+| -------------------------------- | ------- | -------------------------------------------------------------------- |
+| [git](https://git-scm.com/)      | any     |                                                                      |
+| [uv](https://docs.astral.sh/uv/) | latest  | Python package manager; installs the Python versions both repos need |
+| [Node.js](https://nodejs.org)    | 22.12+  | Includes npm. On macOS: `brew install node`                          |
 
-| Tool                             | Version              | Notes                                       |
-| -------------------------------- | -------------------- | ------------------------------------------- |
-| Python                           | 3.12+                | Required by the backend                     |
-| [uv](https://docs.astral.sh/uv/) | latest               | Python package manager used by this project |
-| Node.js                          | 22.12+               | Required by the frontend                    |
-| npm                              | bundled with Node.js |                                             |
-
-Check your versions:
+Install uv with:
 
 ```bash
-python --version
-uv --version
-node -v && npm -v
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-## Clone the repository
+## Quickstart
 
 ```bash
-git clone https://github.com/YianXie/LucidGo
-cd LucidGo
-```
-
-## Install dependencies
-
-The top-level `Makefile` installs both backend and frontend dependencies in one step:
-
-```bash
-make install
-```
-
-Or install them separately:
-
-```bash
-# Backend
-cd backend && uv sync --dev
-
-# Frontend
-cd frontend && npm install
-```
-
-## Configure environment variables
-
-### Backend
-
-```bash
-cd backend
-cp .env.example .env
-```
-
-Open `.env` and fill in:
-
-| Variable       | Description                                                                                                                                        |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SECRET_KEY`   | Django secret key — generate one with `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"` |
-| `API_ENDPOINT` | Base URL of your LucidTree API instance (e.g. `http://localhost:8001`)                                                                             |
-| `API_TIMEOUT`  | HTTP timeout in seconds for requests to LucidTree (e.g. `30`)                                                                                      |
-| `ENVIRONMENT`  | Set to `development`                                                                                                                               |
-
-### Frontend
-
-```bash
-cd frontend
-cp .env.example .env
-```
-
-Open `.env` and fill in:
-
-| Variable           | Description                                     |
-| ------------------ | ----------------------------------------------- |
-| `VITE_API_URL`     | Backend base URL (e.g. `http://localhost:8000`) |
-| `VITE_ENVIRONMENT` | Set to `development`                            |
-
-## Run database migrations
-
-```bash
-cd backend
-uv run python manage.py migrate
-```
-
-## Starting the application
-
-Once installed, start both servers:
-
-```bash
-# Backend (http://localhost:8000)
-cd backend
-uv run python manage.py runserver
-```
-
-```bash
-# Frontend (http://localhost:5173)
-cd frontend
-npm run dev
-```
-
-Alternatively, you may also run the make command directly:
-
-```bash
+git clone https://github.com/YianXie/LucidGo && cd LucidGo
+make setup
 make run-all
 ```
 
-> It runs all three servers in your current terminal, any terminal, with each line labeled by
-> server; Ctrl-C stops them all. It expects LucidTree checked out next to LucidGo
-> (`../LucidTree`); set `LUCIDTREE_DIR=/path/to/LucidTree` otherwise. Once all three are up it
-> opens the frontend in Google Chrome (the default browser if Chrome isn't installed); set
-> `RUN_ALL_BROWSER="Firefox"` for another app, or `RUN_ALL_BROWSER=none` to turn that off.
+`make setup` (safe to re-run):
 
-> The frontend will be hosted on `http://localhost:5173`
-> The backend will be hosted on `http://localhost:8000`
-> The LucidTree will be hosted on `http://localhost:9000`
+1. Clones LucidTree into `../LucidTree`, next to LucidGo, unless it is already there.
+2. Installs the backend (uv), frontend (npm) and LucidTree (uv) dependencies.
+3. Creates the local SQLite database, `backend/db.sqlite3`.
+4. Downloads LucidTree's v1, v2 and v3 model checkpoints (about 20 MB each) from [Hugging Face](https://huggingface.co/YianXie/LucidTree) into `../LucidTree/models/`.
 
-Then open `http://localhost:5173` in your browser and log in.
+`make run-all` starts all three servers in your terminal, with each line labeled by server, and opens the app once they are up. Ctrl-C stops them all.
 
-## LucidTree API
+| Server    | URL                     |
+| --------- | ----------------------- |
+| Frontend  | `http://localhost:5173` |
+| Backend   | `http://localhost:8000` |
+| LucidTree | `http://localhost:9000` |
 
-LucidGo's analysis features depend on a running [LucidTree](https://github.com/YianXie/LucidTree) API instance. Without it, you can still upload and navigate SGF files — analysis requests will just fail.
+Register an account to save games. Accounts and games are stored only in your local database.
 
-To run LucidTree locally, follow the setup instructions in its own repository. Once it's running, point `API_ENDPOINT` in your `.env` at it.
+Options for `make setup` and `make run-all`:
+
+- `LUCIDTREE_DIR=/path/to/LucidTree` uses a LucidTree checkout somewhere other than `../LucidTree`.
+- `RUN_ALL_BROWSER="Firefox"` opens another browser app; `RUN_ALL_BROWSER=none` opens nothing.
+
+## Updating
+
+```bash
+git pull && (cd ../LucidTree && git pull)
+make setup
+```
+
+`make run-all` also applies any new database migrations when it starts.
+
+## Optional settings
+
+Nothing needs configuring. To change a default, copy `backend/.env.example` to `backend/.env` (or `frontend/.env.example` to `frontend/.env`) and set:
+
+| Variable        | File            | Default                 | Description                                      |
+| --------------- | --------------- | ----------------------- | ------------------------------------------------ |
+| `API_ENDPOINT`  | `backend/.env`  | `http://localhost:9000` | Where LucidTree runs                             |
+| `API_TIMEOUT`   | `backend/.env`  | `120`                   | Seconds to wait for an analysis                  |
+| `ALLOWED_HOSTS` | `backend/.env`  | empty                   | Extra host names to serve, comma-separated       |
+| `ENVIRONMENT`   | `backend/.env`  | `development`           | `production` requires `SECRET_KEY` and HTTPS     |
+| `SECRET_KEY`    | `backend/.env`  | insecure dev key        | Required only when `ENVIRONMENT=production`      |
+| `VITE_API_URL`  | `frontend/.env` | `http://localhost:8000` | Where the backend runs, without a trailing slash |
+
+LucidTree has its own optional settings, such as the maximum number of MCTS simulations; see its [README](https://github.com/YianXie/LucidTree#environment-variables).
+
+## Starting the servers by hand
+
+`make run-all` is the same as running these in three terminals:
+
+```bash
+cd backend && uv run python manage.py runserver   # http://localhost:8000
+cd frontend && npm run dev                         # http://localhost:5173
+cd ../LucidTree && make runserver                  # http://localhost:9000
+```
 
 ## Troubleshooting
 
+**`make run-all` says it is not set up yet:**
+Run `make setup` first.
+
 **`uv` not found:**
-Install it from [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/).
+Install it from [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal.
 
 **`npm install` fails:**
-Clear the cache and retry: `npm cache clean --force`, then delete `node_modules` and `package-lock.json`.
+Clear the cache and retry: `npm cache clean --force`, then delete `frontend/node_modules` and run `make setup` again.
+
+**The model download fails:**
+Check that you can reach huggingface.co, then run `make models` in `../LucidTree` (or `make setup` again).
 
 **Port already in use:**
-Kill the process on that port or change it. For the backend: `python manage.py runserver 8001`. For the frontend, edit `vite.config.ts`.
+Stop whatever is using port 5173, 8000 or 9000 (`lsof -i :8000` shows it), or start that server by hand on another port and point `API_ENDPOINT` / `VITE_API_URL` at it.
 
 **Analysis requests return 502:**
-Your `API_ENDPOINT` is pointing at a LucidTree instance that isn't reachable. Check that LucidTree is running and the URL in `.env` is correct.
+The backend cannot reach LucidTree. Check that LucidTree is running on port 9000 (`curl http://localhost:9000/api/health/`).
+
+**Analysis is slow:**
+Lower "Num Simulations" in the analysis settings. LucidTree runs on your CPU, so large searches take a while.

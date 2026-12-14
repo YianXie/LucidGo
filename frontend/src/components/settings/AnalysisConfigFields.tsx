@@ -58,9 +58,9 @@ const AnalysisConfigFields = ({
                 label="Num Simulations:"
                 value={analysisConfig.mcts.num_simulations}
                 min={100}
-                max={5000}
+                max={20000}
                 step={100}
-                tooltip="How many MCTS simulations to run. Each simulation traverses the search tree, expands a node, and backs up the result. More simulations → stronger analysis, but it takes longer. Default is 500; range is 100–5000."
+                tooltip="How many MCTS simulations to run. Each simulation traverses the search tree, expands a node, and backs up the result. More simulations → stronger analysis, but it takes longer. Default is 500; range is 100–20000."
                 ariaLabel="num-simulations"
                 onChange={(v) => patch("mcts", { num_simulations: v })}
             />

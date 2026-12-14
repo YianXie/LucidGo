@@ -1,7 +1,10 @@
 import axios, { type AxiosError } from "axios";
 
+/** The LucidGo backend; `make run-all` serves it on port 8000. */
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL,
+    baseURL: API_URL,
     withCredentials: true,
 });
 
@@ -30,7 +33,7 @@ api.interceptors.request.use((config) => {
 });
 
 const refreshClient = axios.create({
-    baseURL: import.meta.env.VITE_API_URL,
+    baseURL: API_URL,
 });
 
 api.interceptors.response.use(
