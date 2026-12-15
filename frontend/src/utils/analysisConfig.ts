@@ -1,3 +1,4 @@
+import { DEFAULT_USER_SETTINGS, KATAGO_MODEL } from "@/constants";
 import type { AnalysisConfig } from "@/types/game";
 
 type NumberLimit = { min: number; max?: number; integer?: boolean };
@@ -22,11 +23,27 @@ export const ANALYSIS_NUMBER_LIMITS: {
         dirichlet_epsilon: { min: 0, max: 1 },
     },
     minimax: { depth: { min: 1, max: 3, integer: true } },
+    katago: {
+        max_visits: { min: 1, max: 20000, integer: true },
+        wide_root_noise: { min: 0, max: 5 },
+    },
     output: {
         include_top_moves: { min: 1, max: 20, integer: true },
         prediction_graph_lengths: { min: 1, max: 10, integer: true },
     },
 };
+
+/** Whether this config analyzes with KataGo rather than a LucidTree model. */
+export const isKataGo = (config: AnalysisConfig): boolean =>
+    config.general.model === KATAGO_MODEL;
+
+/** KataGo's settings, with defaults for configs saved before KataGo existed. */
+export const katagoSettings = (
+    config: AnalysisConfig
+): NonNullable<AnalysisConfig["katago"]> => ({
+    ...DEFAULT_USER_SETTINGS.analysis_config.katago!,
+    ...config.katago,
+});
 
 /** The largest seed LucidTree accepts (numpy's seed range is 0 .. 2**32 - 1). */
 export const MAX_SEED = 4294967295;

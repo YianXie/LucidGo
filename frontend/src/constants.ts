@@ -366,6 +366,10 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
             depth: 2,
             use_alpha_beta: true,
         },
+        katago: {
+            max_visits: 500,
+            wide_root_noise: 0,
+        },
         output: {
             include_top_moves: 5,
             include_policy: true,
@@ -373,9 +377,13 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
             include_visits: true,
             include_prediction_graphs: true,
             prediction_graph_lengths: 5,
+            include_ownership: true,
         },
     },
 };
+
+/** params.model value that selects the KataGo engine instead of a checkpoint. */
+export const KATAGO_MODEL = "katago";
 
 /** The fields in general that needs to be merged into the analysis params */
 export const FIELDS_TO_MERGE = ["seed", "max_time_ms", "temperature"];

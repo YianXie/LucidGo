@@ -50,7 +50,8 @@ const Controls = ({
     );
 
     const toggleAiView = (key: keyof AiViewSettings) => {
-        onAiViewChange?.({ [key]: !aiView[key] });
+        // Settings missing from older saved state default to on.
+        onAiViewChange?.({ [key]: !(aiView[key] ?? true) });
     };
 
     return (
@@ -141,6 +142,25 @@ const Controls = ({
                             sx={{ pointerEvents: "none" }}
                             inputProps={{
                                 "aria-label": "Display winrate graph",
+                            }}
+                        />
+                    </MenuItem>
+                    <MenuItem
+                        onClick={() => toggleAiView("showTerritory")}
+                        sx={{ pr: 1 }}
+                    >
+                        <ListItemText
+                            primary="Display territory"
+                            secondary="KataGo only"
+                        />
+                        <Switch
+                            edge="end"
+                            size="small"
+                            checked={aiView.showTerritory ?? true}
+                            tabIndex={-1}
+                            sx={{ pointerEvents: "none" }}
+                            inputProps={{
+                                "aria-label": "Display territory",
                             }}
                         />
                     </MenuItem>

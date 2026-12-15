@@ -1,7 +1,14 @@
+import { KATAGO_MODEL } from "@/constants";
 import useAvailableModels from "@/hooks/useAvailableModels";
 import type { AnalysisConfig } from "@/types/game";
-import { MAX_SEED, isValidSeedText } from "@/utils/analysisConfig";
+import {
+    MAX_SEED,
+    isKataGo,
+    isValidSeedText,
+    katagoSettings,
+} from "@/utils/analysisConfig";
 import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
 
 import {
     ConfigCheckbox,
@@ -28,19 +35,72 @@ const AnalysisConfigFields = ({
 }) => {
     const availableModels = useAvailableModels();
     const selectedModel = analysisConfig.general.model ?? "";
-    const modelOptions = [
-        {
-            value: "",
-            label: availableModels.default
-                ? `Default (${availableModels.default})`
-                : "Default",
-        },
-        ...availableModels.models.map((name) => ({ value: name, label: name })),
-    ];
+    const usingKataGo = isKataGo(analysisConfig);
+    const katagoStatus = availableModels.katago;
+    const modelOptions: { value: string; label: string; disabled?: boolean }[] =
+        [
+            {
+                value: "",
+                label: availableModels.default
+                    ? `Default (${availableModels.default})`
+                    : "Default",
+            },
+            ...availableModels.models.map((name) => ({
+                value: name,
+                label: name,
+            })),
+        ];
+    if (katagoStatus?.available) {
+        modelOptions.push({
+            value: KATAGO_MODEL,
+            label: katagoStatus.network
+                ? `KataGo (${katagoStatus.network})`
+                : "KataGo",
+        });
+    } else if (katagoStatus || usingKataGo) {
+        // Listed but disabled, so it's clear KataGo exists and needs setup.
+        // A saved KataGo choice stays selectable.
+        modelOptions.push({
+            value: KATAGO_MODEL,
+            label: "KataGo (not installed)",
+            disabled: !usingKataGo,
+        });
+    }
     // Keep a saved choice visible even if LucidTree no longer lists it.
-    if (selectedModel && !availableModels.models.includes(selectedModel)) {
+    if (
+        selectedModel &&
+        !modelOptions.some((option) => option.value === selectedModel)
+    ) {
         modelOptions.push({ value: selectedModel, label: selectedModel });
     }
+    const katagoUnavailableReason =
+        usingKataGo && katagoStatus && !katagoStatus.available
+            ? katagoStatus.reason
+            : null;
+
+    const algorithmOptions = usingKataGo
+        ? [
+              { value: "mcts", label: "KataGo Search" },
+              { value: "nn", label: "KataGo Raw Network" },
+          ]
+        : [
+              { value: "nn", label: "Neural Network" },
+              { value: "mcts", label: "Monte Carlo Tree Search" },
+              { value: "minimax", label: "MiniMax" },
+          ];
+
+    const selectModel = (model: string) => {
+        // Switching to KataGo starts on its search, its main mode (and it has
+        // no minimax). Switching back keeps whatever algorithm was chosen.
+        const algorithm =
+            model === KATAGO_MODEL && !usingKataGo
+                ? "mcts"
+                : analysisConfig.general.algorithm;
+        setAnalysisConfig({
+            ...analysisConfig,
+            general: { ...analysisConfig.general, model, algorithm },
+        });
+    };
 
     const patch = (
         section: keyof AnalysisConfig,
@@ -142,37 +202,82 @@ const AnalysisConfigFields = ({
         </ConfigSection>
     );
 
+    const katago = katagoSettings(analysisConfig);
+    const patchKataGo = (fields: Partial<typeof katago>) =>
+        setAnalysisConfig({
+            ...analysisConfig,
+            katago: { ...katago, ...fields },
+        });
+
+    const katagoConfigContent = (
+        <ConfigSection title="KataGo Search">
+            <ConfigSlider
+                label="Max Visits:"
+                value={katago.max_visits}
+                min={10}
+                max={20000}
+                step={10}
+                tooltip="How many positions KataGo's search visits before answering. More visits give stronger, steadier numbers but take longer. A few hundred is plenty for most reviews; use thousands for close fights. Max Time (General) can stop it sooner."
+                ariaLabel="katago-max-visits"
+                onChange={(v) => patchKataGo({ max_visits: v })}
+            />
+            <ConfigTextField
+                label="Wide Root Noise:"
+                type="number"
+                value={katago.wide_root_noise}
+                inputProps={{ min: 0, max: 5, step: 0.01 }}
+                tooltip="Makes KataGo spread its search over more first moves instead of concentrating on its favorite, so you see more alternatives with meaningful numbers. `0` (default) is normal analysis; around `0.04` is a light widening. Results vary between runs when it's on."
+                onChange={(v) => patchKataGo({ wide_root_noise: Number(v) })}
+            />
+        </ConfigSection>
+    );
+
     const algorithmContent: Partial<
         Record<AnalysisConfig["general"]["algorithm"], JSX.Element>
-    > = {
-        mcts: mctsConfigContent,
-        minimax: minimaxConfigContent,
-    };
+    > = usingKataGo
+        ? { mcts: katagoConfigContent }
+        : {
+              mcts: mctsConfigContent,
+              minimax: minimaxConfigContent,
+          };
+    const algorithmSection: keyof AnalysisConfig = usingKataGo
+        ? "katago"
+        : (analysisConfig.general.algorithm as keyof AnalysisConfig);
 
     return (
         <Box sx={{ display: "flex", flexDirection: "column" }}>
             {!hideSection.includes("general") && (
                 <ConfigSection title="General">
                     <ConfigSelect
+                        label="Engine:"
+                        value={selectedModel}
+                        labelID={`${idPrefix}model-label`}
+                        id={`${idPrefix}model-select`}
+                        tooltip="Which engine analyzes. v1, v2 and v3 are versions of LucidTree's own neural network, used by every LucidTree algorithm and by the win rate graph; Default follows whatever LucidTree treats as its main model. KataGo is a much stronger open-source engine that LucidTree runs for you when it is installed on this computer; it also reports the score lead and territory."
+                        options={modelOptions}
+                        onChange={selectModel}
+                    />
+                    {katagoUnavailableReason && (
+                        <Typography
+                            variant="caption"
+                            color="error"
+                            sx={{ display: "block", mt: -0.5, mb: 1 }}
+                        >
+                            {katagoUnavailableReason}
+                        </Typography>
+                    )}
+                    <ConfigSelect
                         label="Algorithm:"
                         value={analysisConfig.general.algorithm}
                         labelID={`${idPrefix}algorithm-label`}
                         id={`${idPrefix}algorithm-select`}
-                        options={[
-                            { value: "nn", label: "Neural Network" },
-                            { value: "mcts", label: "Monte Carlo Tree Search" },
-                            { value: "minimax", label: "MiniMax" },
-                        ]}
+                        tooltip={
+                            usingKataGo
+                                ? "KataGo Search runs KataGo's own tree search (settings below). KataGo Raw Network ranks moves by KataGo's network alone, with no search: fast, but weaker."
+                                : undefined
+                        }
+                        options={algorithmOptions}
                         onChange={(v) => patch("general", { algorithm: v })}
-                    />
-                    <ConfigSelect
-                        label="Model:"
-                        value={selectedModel}
-                        labelID={`${idPrefix}model-label`}
-                        id={`${idPrefix}model-select`}
-                        tooltip="Which version of LucidTree's neural network to analyze with. It is used by every algorithm that reads the network (Neural Network, MCTS, and the policy and win rate numbers), and by the win rate graph. Default follows whatever LucidTree treats as its main model."
-                        options={modelOptions}
-                        onChange={(v) => patch("general", { model: v })}
                     />
                     {!hideGeneralFields.includes("rules") && (
                         <ConfigSelect
@@ -219,26 +324,30 @@ const AnalysisConfigFields = ({
                             patch("general", { temperature: Number(v) })
                         }
                     />
-                    <ConfigTextField
-                        label="Seed:"
-                        type="text"
-                        value={analysisConfig.general.seed}
-                        error={!isValidSeedText(analysisConfig.general.seed)}
-                        helperText={
-                            isValidSeedText(analysisConfig.general.seed)
-                                ? undefined
-                                : `Use a whole number from 0 to ${MAX_SEED}. Until then the seed is ignored.`
-                        }
-                        tooltip="Random seed for the analysis. Leave it empty to get a different result each run. Set a fixed integer to make results reproducible."
-                        onChange={(v) =>
-                            patch("general", { seed: v as string })
-                        }
-                    />
+                    {/* KataGo's multithreaded search can't be seeded. */}
+                    {!usingKataGo && (
+                        <ConfigTextField
+                            label="Seed:"
+                            type="text"
+                            value={analysisConfig.general.seed}
+                            error={
+                                !isValidSeedText(analysisConfig.general.seed)
+                            }
+                            helperText={
+                                isValidSeedText(analysisConfig.general.seed)
+                                    ? undefined
+                                    : `Use a whole number from 0 to ${MAX_SEED}. Until then the seed is ignored.`
+                            }
+                            tooltip="Random seed for the analysis. Leave it empty to get a different result each run. Set a fixed integer to make results reproducible."
+                            onChange={(v) =>
+                                patch("general", { seed: v as string })
+                            }
+                        />
+                    )}
                 </ConfigSection>
             )}
-            {!hideSection.includes(
-                analysisConfig.general.algorithm as keyof AnalysisConfig
-            ) && algorithmContent[analysisConfig.general.algorithm]}
+            {!hideSection.includes(algorithmSection) &&
+                algorithmContent[analysisConfig.general.algorithm]}
             {!hideSection.includes("output") && (
                 <ConfigSection title="Output">
                     <ConfigTextField
@@ -271,6 +380,18 @@ const AnalysisConfigFields = ({
                         tooltip="Whether to include the MCTS visit count for each top move. Only meaningful when using the MCTS algorithm — the visit count shows how much time MCTS spent investigating each candidate."
                         onChange={(v) => patch("output", { include_visits: v })}
                     />
+                    {usingKataGo && (
+                        <ConfigCheckbox
+                            label="Include Territory"
+                            checked={
+                                analysisConfig.output.include_ownership ?? true
+                            }
+                            tooltip="Whether KataGo should estimate who owns each point. The board shades each point toward Black or White by how sure KataGo is; turn the shading on or off from the board's view menu."
+                            onChange={(v) =>
+                                patch("output", { include_ownership: v })
+                            }
+                        />
+                    )}
                     <ConfigCheckbox
                         label="Include Prediction Graphs"
                         checked={

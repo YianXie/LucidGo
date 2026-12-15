@@ -49,6 +49,8 @@ export type WinratePoint = { black: number; white: number };
 export interface AiViewSettings {
     showRecommendedMoves: boolean;
     showWinrateGraph: boolean;
+    /** KataGo's territory (ownership) shading; absent in older saved state. */
+    showTerritory?: boolean;
 }
 
 export interface GameState {
@@ -90,8 +92,9 @@ export interface AnalysisConfig {
         temperature: number;
         seed: string;
         /**
-         * LucidTree checkpoint to analyze with (e.g. "v2"). Empty or absent
-         * means LucidTree's default, so a renamed checkpoint can't strand it.
+         * LucidTree checkpoint to analyze with (e.g. "v2"), or "katago" for
+         * the KataGo engine. Empty or absent means LucidTree's default, so a
+         * renamed checkpoint can't strand it.
          */
         model?: string;
     };
@@ -110,6 +113,14 @@ export interface AnalysisConfig {
         depth: number;
         use_alpha_beta: boolean;
     };
+    /**
+     * KataGo's search settings, used when general.model is "katago". Absent
+     * in configs saved before KataGo was added (see katagoSettings()).
+     */
+    katago?: {
+        max_visits: number;
+        wide_root_noise: number;
+    };
     output: {
         include_top_moves: number;
         include_policy: boolean;
@@ -117,6 +128,8 @@ export interface AnalysisConfig {
         include_visits: boolean;
         include_prediction_graphs: boolean;
         prediction_graph_lengths: number;
+        /** KataGo only: per-point territory estimate. Absent = true. */
+        include_ownership?: boolean;
     };
 }
 
@@ -127,6 +140,13 @@ export interface AnalysisResult {
         winrate: { black: number; white: number };
         policy: number[];
         prediction_graphs?: [number, number][][];
+        /** KataGo: expected score margin, positive = Black ahead. */
+        score_lead?: number | null;
+        /**
+         * KataGo: territory per point, -1 (White) to 1 (Black), indexed
+         * row * 19 + col with row 0 at the bottom (GTP row 1).
+         */
+        ownership?: number[];
         [key: string]: unknown;
     };
     top_moves: {
@@ -134,6 +154,8 @@ export interface AnalysisResult {
         policy?: number;
         winrate?: { black: number; white: number };
         visits?: number;
+        /** KataGo: score margin after this move, positive = Black ahead. */
+        score_lead?: number | null;
     }[];
     [key: string]: unknown;
 }

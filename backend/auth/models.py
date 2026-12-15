@@ -15,7 +15,8 @@ DEFAULT_ANALYSIS_CONFIG = {
         "max_time_ms": 0,
         "temperature": 0,
         "seed": "",
-        # LucidTree checkpoint name; "" means LucidTree's default model.
+        # LucidTree checkpoint name ("katago" = the KataGo engine);
+        # "" means LucidTree's default model.
         "model": "",
     },
     # LucidTree's network reads general.temperature; nn has no settings of its own.
@@ -34,6 +35,11 @@ DEFAULT_ANALYSIS_CONFIG = {
         "depth": 2,
         "use_alpha_beta": True,
     },
+    # KataGo's search, used when general.model is "katago".
+    "katago": {
+        "max_visits": 500,
+        "wide_root_noise": 0,
+    },
     "output": {
         "include_top_moves": 5,
         "include_policy": True,
@@ -41,6 +47,8 @@ DEFAULT_ANALYSIS_CONFIG = {
         "include_visits": True,
         "include_prediction_graphs": True,
         "prediction_graph_lengths": 5,
+        # KataGo only: territory estimate.
+        "include_ownership": True,
     },
 }
 

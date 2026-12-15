@@ -78,6 +78,16 @@ export const searchCutShortNote = (
     ) {
         parts.push(`ran ${simulationsRun} of ${simulations} simulations`);
     }
+    // KataGo stops at max_time_ms with fewer visits than asked.
+    const { max_visits: maxVisits, visits } = stats;
+    if (
+        stats.model === "katago" &&
+        isNumber(maxVisits) &&
+        isNumber(visits) &&
+        visits < maxVisits
+    ) {
+        parts.push(`ran ${visits} of ${maxVisits} visits`);
+    }
     if (stats.prediction_graphs_truncated === true) {
         parts.push("some follow-up lines are shorter than asked");
     }

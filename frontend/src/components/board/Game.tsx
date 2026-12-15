@@ -182,6 +182,9 @@ const Game = ({
         data: gameState.winrate,
         setMove: (move: number) => updateGame({ currentMoveIndex: move }),
         currentMove: gameState.currentMoveIndex ?? 0,
+        scoreLead:
+            gameState.analysisData?.[gameState.currentMoveIndex ?? 0]?.stats
+                ?.score_lead,
     };
 
     return (
@@ -344,6 +347,7 @@ const Game = ({
                         })
                     }
                     showRecommendedMoves={gameState.aiView.showRecommendedMoves}
+                    showTerritory={gameState.aiView.showTerritory ?? true}
                     onSourceChange={(source: GameSource) =>
                         updateGame({
                             source: source,
