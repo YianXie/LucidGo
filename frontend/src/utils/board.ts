@@ -3,6 +3,7 @@ import { AiViewSettings, AnalysisConfig, GameState } from "@/types/game";
 export const DEFAULT_AI_VIEW: AiViewSettings = {
     showRecommendedMoves: true,
     showWinrateGraph: true,
+    showTerritory: true,
 };
 
 export function defaultBoard(analysisConfig: AnalysisConfig): GameState {

@@ -34,11 +34,14 @@ const WinRate = ({
     data,
     setMove,
     currentMove,
+    scoreLead,
 }: {
     /** One entry per position; null where that position was not analyzed. */
     data: ({ black: number; white: number } | null)[] | null | undefined;
     setMove: (n: number) => void;
     currentMove: number;
+    /** KataGo's score lead at the current move (positive = Black ahead). */
+    scoreLead?: number | null;
 }) => {
     const [hoverX, setHoverX] = useState<number | null>(null);
     const chartRef = useRef<Chart<"line"> | null>(null);
@@ -352,7 +355,23 @@ const WinRate = ({
                         plugins={plugins}
                     />
                 </Box>
-            ) : (
+            ) : null}
+            {data && data.length > 0 && typeof scoreLead === "number" ? (
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ textAlign: "center", mb: 1 }}
+                    aria-label="score lead"
+                >
+                    Score lead (KataGo):{" "}
+                    <strong>
+                        {Math.abs(scoreLead) < 0.05
+                            ? "even"
+                            : `${scoreLead > 0 ? "B" : "W"}+${Math.abs(scoreLead).toFixed(1)}`}
+                    </strong>
+                </Typography>
+            ) : null}
+            {data && data.length > 0 ? null : (
                 <Box
                     sx={{
                         my: 1,

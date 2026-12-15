@@ -169,7 +169,7 @@ const ConfigSelect = ({
     label: string;
     value: string;
     onChange: (value: string) => void;
-    options: { value: string; label: string }[];
+    options: { value: string; label: string; disabled?: boolean }[];
     id?: string;
     tooltip?: string;
     labelID?: string;
@@ -187,7 +187,11 @@ const ConfigSelect = ({
                 labelId={labelID}
             >
                 {options.map((opt) => (
-                    <MenuItem key={opt.value} value={opt.value}>
+                    <MenuItem
+                        key={opt.value}
+                        value={opt.value}
+                        disabled={opt.disabled}
+                    >
                         {opt.label}
                     </MenuItem>
                 ))}

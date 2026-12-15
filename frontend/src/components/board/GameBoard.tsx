@@ -59,6 +59,8 @@ type GameBoardProps = {
     onLive: () => void;
     onFileChange: (file: File | null | undefined) => void;
     showRecommendedMoves?: boolean;
+    /** Shade KataGo's territory estimate (single-overlay boards only). */
+    showTerritory?: boolean;
     /** Called with the full move list whenever a move is played in live mode. */
     onMovesChange?: (moves: GameMove[]) => void;
 };
@@ -71,6 +73,12 @@ const formatSuggestedMoveWinrate = (
 ): string => {
     const pct = sideToMove === "B" ? winrate.black : winrate.white;
     return `${pct.toFixed(1)}%`;
+};
+
+/** A score lead (positive = Black ahead) from the side to move's view. */
+const formatScoreLead = (lead: number, sideToMove: "B" | "W"): string => {
+    const own = sideToMove === "B" ? lead : -lead;
+    return `${own >= 0 ? "+" : ""}${own.toFixed(1)}`;
 };
 
 const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
@@ -90,6 +98,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             onLive,
             onFileChange,
             showRecommendedMoves = true,
+            showTerritory = true,
             onMovesChange,
         },
         ref
@@ -219,6 +228,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             boardImageData,
             overlays,
             showRecommendedMoves,
+            showTerritory,
         ]);
 
         useEffect(() => {
@@ -554,20 +564,35 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 canvasContext.fillStyle = fill;
                 canvasContext.fill();
 
+                // Win rate, plus KataGo's score lead beneath it when known.
+                const lines: { text: string; size: number }[] = [];
                 if (entry.winrate != null) {
-                    const label = formatSuggestedMoveWinrate(
-                        entry.winrate,
-                        sideToMove
-                    );
-                    canvasContext.font = "bold 11px Arial";
+                    lines.push({
+                        text: formatSuggestedMoveWinrate(
+                            entry.winrate,
+                            sideToMove
+                        ),
+                        size: 11,
+                    });
+                }
+                if (typeof entry.score_lead === "number") {
+                    lines.push({
+                        text: formatScoreLead(entry.score_lead, sideToMove),
+                        size: 9,
+                    });
+                }
+                const lineGap = 11;
+                lines.forEach(({ text, size }, i) => {
+                    const y = cy + (i - (lines.length - 1) / 2) * lineGap;
+                    canvasContext.font = `bold ${size}px Arial`;
                     canvasContext.textBaseline = "middle";
                     canvasContext.textAlign = "center";
                     canvasContext.lineWidth = 3;
                     canvasContext.strokeStyle = "rgba(0,0,0,0.65)";
-                    canvasContext.strokeText(label, cx, cy);
+                    canvasContext.strokeText(text, cx, y);
                     canvasContext.fillStyle = "#fff";
-                    canvasContext.fillText(label, cx, cy);
-                }
+                    canvasContext.fillText(text, cx, y);
+                });
             }
         };
 
@@ -707,6 +732,13 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             drawStones(canvasContext);
 
             const analysisIndex = currentMoveIndex ?? 0;
+            if (showTerritory && overlays.length === 1) {
+                const ownership =
+                    overlays[0].analysisData?.[analysisIndex]?.stats?.ownership;
+                if (ownership?.length === boardSize * boardSize) {
+                    drawTerritory(canvasContext, ownership);
+                }
+            }
             const sideToMoveNow = sideToMove(
                 replayMoves,
                 analysisIndex,
@@ -729,6 +761,48 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                         canvasContext,
                         hoveredTopMoveIdxRef.current,
                         sideToMoveNow
+                    );
+                }
+            }
+        };
+
+        /**
+         * KataGo's ownership estimate: a square on each point, black or
+         * white by owner, larger and more opaque the surer KataGo is. On a
+         * stone, only a square of the other color shows, marking it dead.
+         */
+        const drawTerritory = (
+            canvasContext: CanvasRenderingContext2D,
+            ownership: number[]
+        ) => {
+            const board = gameRef.current;
+            for (let row = 0; row < boardSize; row++) {
+                for (let col = 0; col < boardSize; col++) {
+                    const value = ownership[row * boardSize + col];
+                    const strength = Math.min(1, Math.abs(value));
+                    if (!Number.isFinite(value) || strength < 0.15) continue;
+                    const stone = board.get([row, col]) ?? 0;
+                    const owner = value > 0 ? 1 : -1;
+                    if (stone === owner) continue;
+                    const [cx, cy] = boardToCanvasCoords(row, col);
+                    const half =
+                        stone === 0
+                            ? stoneRadius * (0.25 + 0.45 * strength)
+                            : stoneRadius * 0.35;
+                    // A dead-stone mark is drawn solid so it reads on the stone.
+                    const alpha =
+                        stone === 0
+                            ? (owner === 1 ? 0.2 : 0.25) + 0.55 * strength
+                            : 0.9;
+                    canvasContext.fillStyle =
+                        owner === 1
+                            ? `rgba(0, 0, 0, ${alpha})`
+                            : `rgba(255, 255, 255, ${alpha})`;
+                    canvasContext.fillRect(
+                        cx - half,
+                        cy - half,
+                        half * 2,
+                        half * 2
                     );
                 }
             }

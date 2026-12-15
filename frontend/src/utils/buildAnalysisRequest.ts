@@ -1,10 +1,39 @@
 import { FIELDS_TO_MERGE } from "@/constants";
 import { AnalysisConfig } from "@/types/game";
-import { parseSeed, sanitizeAnalysisConfig } from "@/utils/analysisConfig";
+import {
+    isKataGo,
+    katagoSettings,
+    parseSeed,
+    sanitizeAnalysisConfig,
+} from "@/utils/analysisConfig";
 
 /** params.model for LucidTree, or nothing to use its default model. */
 const modelParam = (config: AnalysisConfig): { model?: string } =>
     config.general.model ? { model: config.general.model } : {};
+
+/**
+ * The algorithm's own params. With KataGo, its search ("mcts") reads the
+ * katago section instead of LucidTree's MCTS settings, and its raw network
+ * ("nn") takes none.
+ */
+const algorithmParams = (config: AnalysisConfig): object => {
+    const algorithm = config.general.algorithm;
+    if (isKataGo(config)) {
+        return algorithm === "mcts" ? katagoSettings(config) : {};
+    }
+    return config[algorithm as keyof AnalysisConfig] ?? {};
+};
+
+/**
+ * Output flags for LucidTree. include_ownership is KataGo-only (and on by
+ * default); the other engines never get it.
+ */
+const outputParams = (config: AnalysisConfig) => {
+    const { include_ownership, ...output } = config.output;
+    return isKataGo(config)
+        ? { ...output, include_ownership: include_ownership ?? true }
+        : output;
+};
 
 export const buildAnalysisRequest = (
     savedConfig: AnalysisConfig,
@@ -21,9 +50,7 @@ export const buildAnalysisRequest = (
         to_play: toPlay,
         moves: moves,
         params: {
-            ...analysisConfig[
-                analysisConfig.general.algorithm as keyof typeof analysisConfig
-            ],
+            ...algorithmParams(analysisConfig),
             ...FIELDS_TO_MERGE.reduce(
                 (acc, field) => {
                     const val =
@@ -44,7 +71,7 @@ export const buildAnalysisRequest = (
             ),
             ...modelParam(analysisConfig),
         },
-        output: analysisConfig.output,
+        output: outputParams(analysisConfig),
     };
     return request;
 };
@@ -69,6 +96,7 @@ export const buildAIMoveRequest = (
                 include_winrate: false,
                 include_visits: false,
                 include_prediction_graphs: false,
+                include_ownership: false,
             },
         },
         moves,
@@ -98,6 +126,7 @@ export const buildSelfPlayMoveRequest = (
                 include_winrate: true,
                 include_visits: false,
                 include_prediction_graphs: false,
+                include_ownership: false,
             },
         },
         moves,
@@ -114,6 +143,13 @@ export const buildWinrateRequest = (
             temperature: analysisConfig.general.temperature,
             // Same network as the analysis, so the graph and the moves agree.
             ...modelParam(analysisConfig),
+            // KataGo's value depends on komi and rules (LucidTree's doesn't).
+            ...(isKataGo(analysisConfig)
+                ? {
+                      komi: analysisConfig.general.komi,
+                      rules: analysisConfig.general.rules,
+                  }
+                : {}),
         },
     };
     return request;
