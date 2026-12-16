@@ -16,7 +16,7 @@ import {
     POST_ANALYSIS_URL,
     POST_WINRATE_URL,
 } from "@/constants";
-import { useAuth } from "@/contexts/AuthContext";
+import { useSettings } from "@/contexts/SettingsContext";
 import usePageTitle from "@/hooks/usePageTitle";
 import {
     type AiViewSettings,
@@ -69,7 +69,7 @@ type CompareLane = {
 const Compare = () => {
     usePageTitle("Compare");
 
-    const { userSettings } = useAuth();
+    const { userSettings } = useSettings();
     const navigate = useNavigate();
 
     const [searchParams] = useSearchParams();

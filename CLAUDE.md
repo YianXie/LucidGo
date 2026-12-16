@@ -32,7 +32,7 @@ python manage.py migrate             # Apply migrations
 python manage.py runserver           # Dev server at http://localhost:8000
 
 uv run python manage.py test                        # Run all tests
-uv run python manage.py test auth                   # Run tests for a specific app
+uv run python manage.py test preferences            # Run tests for a specific app
 uv run python manage.py test api.tests.HealthTest   # Run a single test class
 uv run ruff check .                                 # Lint
 uv run ruff format .                                # Format
@@ -54,13 +54,13 @@ npm run test         # Jest (no test files exist yet — Jest is configured but 
 
 ### Stack
 
-- **Backend**: Python 3.12, Django 5.2, Django REST Framework, `sgfmill` (SGF parsing), JWT auth via `simplejwt`
+- **Backend**: Python 3.12, Django 5.2, Django REST Framework, `sgfmill` (SGF parsing). No authentication: LucidGo is single-user and local, so every endpoint is open and there are no accounts.
 - **Frontend**: React 18, TypeScript, Vite 7, MUI v7, Tailwind v4, `@sabaki/go-board`
 - **Package managers**: `uv` (backend), `npm` (frontend)
 
 ### Request Flow
 
-1. **Auth**: JWT tokens (30min access, 7day refresh) stored in localStorage. `frontend/src/api.ts` attaches `Authorization: Bearer` headers and auto-refreshes on 401.
+1. **Settings**: `SettingsContext.tsx` loads the single `UserSettings` record from `GET /api/settings/` before rendering the app.
 
 2. **SGF Upload** → `POST /api/get-game-data/` → Django parses with `sgfmill` → returns `GameData` (moves, board size, komi, players, winner).
 
@@ -71,21 +71,18 @@ npm run test         # Jest (no test files exist yet — Jest is configured but 
 Two Django apps under `backend/`:
 
 - **`api/`** — Game/session persistence and LucidTree proxying. `AnalyzeView` and `WinrateView` forward requests to LucidTree via a module-level `httpx.Client` singleton (see `get_http_client()` / `close_http_client()`) in `forward_to_lucidtree()`, which passes LucidTree's 400/429 replies (and `Retry-After`) through and maps everything else non-2xx to 502/504. Nothing is rate-limited now, but the frontend still retries 429s (`postWithRateLimitRetry` in `api.ts`). `AnalysisSessionCreateView` deduplicates: if the latest session for a game has the same `analysis_config`, it overwrites results in-place rather than inserting a new row.
-- **`auth/`** — Email-based registration, JWT login, and user preferences. `CustomTokenObtainPairSerializer` embeds `user` metadata and `analysis_config` into the JWT payload so `AuthContext` can hydrate state without an extra DB round-trip on load.
+- **`preferences/`** — The single `UserSettings` record (`UserSettings.load()`), served at `/api/settings/`. The app was called `auth`; its label is still `lucidgo_auth` so existing tables and migrations carry over. Migration `0005` kept the settings of the last user to log in when accounts were removed (`api` `0007` dropped `Game.user`, so all saved games are shared).
 
 ### Key API Endpoints
 
 | Method      | Path                              | Purpose                                      |
 | ----------- | --------------------------------- | -------------------------------------------- |
-| POST        | `/auth/register/`                 | Create account                               |
-| POST        | `/auth/token/`                    | Login (returns JWT pair)                     |
-| POST        | `/auth/token/refresh/`            | Refresh access token                         |
-| GET/PUT     | `/auth/user/settings/`            | User's `UserSettings` (analysis config + general settings) |
+| GET/PUT     | `/api/settings/`                  | The `UserSettings` record (analysis config + general settings) |
 | GET         | `/api/health/`                    | Health check                                 |
-| POST        | `/api/get-game-data/`             | Parse SGF file (no auth required)            |
+| POST        | `/api/get-game-data/`             | Parse SGF file                               |
 | GET         | `/api/models/`                    | Proxy LucidTree's model list (settings picker) |
-| POST        | `/api/analyze/`                   | Proxy analysis to LucidTree (no auth)        |
-| POST        | `/api/winrate/`                   | Proxy winrate computation to LucidTree (no auth) |
+| POST        | `/api/analyze/`                   | Proxy analysis to LucidTree                  |
+| POST        | `/api/winrate/`                   | Proxy winrate computation to LucidTree       |
 | GET/POST    | `/api/games/`                     | List / create `Game` objects                 |
 | GET/DELETE  | `/api/games/<uuid>/`              | Retrieve or delete a `Game`                  |
 | POST        | `/api/games/<uuid>/analyses/`     | Create or overwrite an `AnalysisSession`     |
@@ -93,22 +90,22 @@ Two Django apps under `backend/`:
 
 ### Frontend Routes
 
-- `/demo/` — Ephemeral multi-board sandbox (public, no login needed); no game persistence unless manually saved
-- `/analyze/` — Full game management: upload, navigate, analyze, select boards for comparison (protected); loads game via `?gameID=<uuid>` query param
-- `/self-play/` — AI vs AI viewer (public): each side picks its own algorithm and model; `useSelfPlay` requests one move at a time (`buildSelfPlayMoveRequest`, shared rules/komi), with start/pause/step, a delay between moves and a move limit (LucidTree rarely passes)
-- `/compare?gameIDs=id1,id2,...` — Side-by-side multi-lane overlay board for 2–5 games (protected)
-- `/settings/` and `/settings/:id/` — Per-board analysis config editor (protected)
-- `/profile/` — Account management (protected)
-- `/docs/:id/` — MDX-rendered documentation (public)
+- `/demo/` — Ephemeral multi-board sandbox; no game persistence unless manually saved (not linked from the nav; `/analyze/` covers it)
+- `/analyze/` — Full game management: upload, navigate, analyze, select boards for comparison; loads game via `?gameID=<uuid>` query param
+- `/self-play/` — AI vs AI viewer: each side picks its own algorithm and model; `useSelfPlay` requests one move at a time (`buildSelfPlayMoveRequest`, shared rules/komi), with start/pause/step, a delay between moves and a move limit (LucidTree rarely passes)
+- `/compare?gameIDs=id1,id2,...` — Side-by-side multi-lane overlay board for 2–5 games
+- `/settings/` and `/settings/:id/` — General settings and the default analysis config
+- `/games/` — Saved games list (`SavedGames.tsx`); `/profile/` redirects here
+- `/docs/:id/` — MDX-rendered documentation
 
 ### State Architecture
 
-- **`AuthContext.tsx`** — Global auth state (user info, tokens, login/logout). On load it decodes the JWT payload (no DB call) to populate `user` + `analysisConfig`, then fetches `UserSettings` for the full `userSettings` state.
+- **`SettingsContext.tsx`** — `useSettings()` gives `userSettings` / `setUserSettings`. It fetches `/api/settings/` once and renders nothing until that finishes (defaults on failure), so pages never mount with stale defaults.
 - **`GameState`** (owned by `Demo.tsx`, `Analyze.tsx`, and each lane in `Compare.tsx`) — holds `gameData`, `analysisData`, `analysisConfig`, and `draftAnalysisConfig`. The split config pattern: `analysisConfig` is the active config used for API calls; `draftAnalysisConfig` is the working copy in the settings sidebar. Changes only take effect when the user clicks Save.
 - **`Game.tsx`** — Stateless card component; owns no state of its own. All board display, interaction callbacks, and settings UI are passed as props by the parent page. The parent provides an `updateGame` callback to mutate `GameState`.
 - **`analysisData`** — Sparse `(AnalysisResult | null)[]` array indexed by move number (0 = game start, N = after move N). A `null` entry means that position has not been analyzed yet.
-- **`UserSettings` model** — Persists `analysis_config` and `general_settings` (e.g. `auto_save_games`) JSON per user on the backend.
-- **`Game` model** — UUID PK; stores parsed SGF data plus raw `sgf_data` per user.
+- **`UserSettings` model** — Persists `analysis_config` and `general_settings` (e.g. `auto_save_games`) JSON on the backend; there is one row.
+- **`Game` model** — UUID PK; stores parsed SGF data plus raw `sgf_data`.
 - **`AnalysisSession` model** — UUID PK linked to `Game`; stores `analysis_config` and per-move results JSON.
 
 ### Compare Page Lane Model

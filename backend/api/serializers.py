@@ -13,10 +13,6 @@ class GameCreateSerializer(serializers.ModelSerializer):  # type: ignore
             "sgf_data",
         ]
 
-    def create(self, validated_data: dict) -> Game:
-        validated_data["user"] = self.context["request"].user
-        return super().create(validated_data)
-
 
 class AnalysisSessionCreateSerializer(serializers.ModelSerializer):  # type: ignore
     class Meta:

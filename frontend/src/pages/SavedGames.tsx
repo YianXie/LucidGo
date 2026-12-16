@@ -1,6 +1,5 @@
 import api from "@/api";
 import { GAMES_URL } from "@/constants";
-import { useAuth } from "@/contexts/AuthContext";
 import usePageTitle from "@/hooks/usePageTitle";
 import type { GameSummary } from "@/types/game";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -8,15 +7,12 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
-import Avatar from "@mui/material/Avatar";
-import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardActions from "@mui/material/CardActions";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
-import Divider from "@mui/material/Divider";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
@@ -155,19 +151,11 @@ const GameSection = ({
     );
 };
 
-const ProfileSkeleton = () => {
+const SavedGamesSkeleton = () => {
     return (
         <Container maxWidth="md" sx={{ py: 4 }}>
-            <Stack
-                direction="row"
-                spacing={2}
-                alignItems="center"
-                sx={{ mb: 4 }}
-            >
-                <Skeleton variant="circular" width={64} height={64} />
-                <Skeleton variant="text" width={200} height={32} />
-            </Stack>
-            <Skeleton variant="text" width={180} height={36} sx={{ mb: 2 }} />
+            <Skeleton variant="text" width={200} height={48} />
+            <Skeleton variant="text" width={140} height={24} sx={{ mb: 3 }} />
             {[1, 2].map((i) => (
                 <Skeleton
                     key={i}
@@ -180,10 +168,8 @@ const ProfileSkeleton = () => {
     );
 };
 
-const Profile = () => {
-    usePageTitle("Profile");
-    const { user } = useAuth();
-    const email = (user?.email as string) ?? "";
+const SavedGames = () => {
+    usePageTitle("Saved games");
 
     const [games, setGames] = useState<GameSummary[]>([]);
     const [loading, setLoading] = useState(true);
@@ -210,31 +196,18 @@ const Profile = () => {
     const otherGames = games.filter((g) => g.source === "none");
 
     if (loading) {
-        return <ProfileSkeleton />;
+        return <SavedGamesSkeleton />;
     }
 
     return (
         <Container maxWidth="md" sx={{ py: 4 }}>
-            <Stack direction="row" spacing={2.5} alignItems="center">
-                <Avatar sx={{ width: 64, height: 64, fontSize: 28 }}>
-                    {email.charAt(0).toUpperCase()}
-                </Avatar>
-                <Box>
-                    <Typography variant="h5" fontWeight={600}>
-                        {email}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                        {games.length === 1
-                            ? "1 game analyzed"
-                            : `${games.length} games analyzed`}
-                    </Typography>
-                </Box>
-            </Stack>
-
-            <Divider sx={{ my: 3 }} />
-
-            <Typography variant="h5" fontWeight={600} sx={{ mb: 2 }}>
-                Analysis History
+            <Typography variant="h4" component="h1" fontWeight={600}>
+                Saved games
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                {games.length === 1
+                    ? "1 game saved"
+                    : `${games.length} games saved`}
             </Typography>
 
             <Stack spacing={1}>
@@ -263,4 +236,4 @@ const Profile = () => {
     );
 };
 
-export default Profile;
+export default SavedGames;

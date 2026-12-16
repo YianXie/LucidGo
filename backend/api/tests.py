@@ -1,4 +1,5 @@
 import importlib
+from typing import Any
 from unittest.mock import patch
 
 import httpx
@@ -182,15 +183,11 @@ class ModelsProxyTests(TestCase):
 class StaleModelSessionMigrationTests(TestCase):
     def test_migration_drops_latest_from_saved_session_configs(self) -> None:
         from django.apps import apps
-        from django.contrib.auth import get_user_model
 
         from .models import AnalysisSession, Game
 
         migration = importlib.import_module("api.migrations.0005_remove_stale_nn_model")
-        user = get_user_model().objects.create_user(  # type: ignore
-            username="p@example.com", email="p@example.com", password="x"
-        )
-        game = Game.objects.create(user=user, source="file")
+        game = Game.objects.create(source="file")
         stale = AnalysisSession.objects.create(
             game=game,
             analysis_config={"general": {"algorithm": "nn"}, "nn": {"model": "latest"}},
@@ -207,3 +204,32 @@ class StaleModelSessionMigrationTests(TestCase):
             stale.analysis_config, {"general": {"algorithm": "nn"}, "nn": {}}
         )
         self.assertEqual(other.analysis_config, {"nn": {"model": "v2"}})
+
+
+class GamesWithoutLoginTests(TestCase):
+    """LucidGo is single-user and local: saved games need no login."""
+
+    def test_create_list_get_and_delete(self) -> None:
+        client = APIClient()
+        created: Any = client.post(
+            "/api/games/",
+            {"name": "Game 1", "source": "file", "game_data": {"moves": []}},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        game_id = created.data["id"]
+
+        listed: Any = client.get("/api/games/")
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual([g["id"] for g in listed.data], [game_id])
+
+        session: Any = client.post(
+            f"/api/games/{game_id}/analyses/",
+            {"analysis_config": {"general": {}}, "results": []},
+            format="json",
+        )
+        self.assertEqual(session.status_code, 201)
+
+        self.assertEqual(client.get(f"/api/games/{game_id}/").status_code, 200)
+        self.assertEqual(client.delete(f"/api/games/{game_id}/").status_code, 204)
+        self.assertEqual(client.get(f"/api/games/{game_id}/").status_code, 404)

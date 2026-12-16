@@ -12,7 +12,7 @@ import {
     SGF_SAMPLE,
 } from "@/constants";
 import { ANIMATION_MS } from "@/constants";
-import { useAuth } from "@/contexts/AuthContext";
+import { useSettings } from "@/contexts/SettingsContext";
 import usePageTitle from "@/hooks/usePageTitle";
 import {
     type AnalysisConfig,
@@ -58,7 +58,7 @@ import { toast } from "react-toastify";
 const Demo = () => {
     usePageTitle("Analyze");
 
-    const { userSettings } = useAuth();
+    const { userSettings } = useSettings();
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const gameID = searchParams.get("gameID");

@@ -5,9 +5,9 @@ from .models import AnalysisSession, Game
 
 @admin.register(Game)
 class GameAdmin(admin.ModelAdmin):  # type: ignore
-    list_display = ("name", "user", "source", "game_data")
+    list_display = ("name", "source", "game_data")
     list_filter = ("source",)
-    search_fields = ("name", "user__email")
+    search_fields = ("name",)
     readonly_fields = ("id", "created_at", "updated_at")
 
 

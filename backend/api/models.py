@@ -1,9 +1,6 @@
 import uuid
 
-from django.contrib.auth import get_user_model
 from django.db import models
-
-User = get_user_model()
 
 
 class Game(models.Model):
@@ -14,7 +11,6 @@ class Game(models.Model):
         NONE = "none", "None"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)  # type: ignore
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="games")  # type: ignore
     name = models.CharField(max_length=255, blank=True, default="")  # type: ignore
     game_data = models.JSONField(default=dict)
     source = models.CharField(max_length=10, choices=Source.choices)  # type: ignore

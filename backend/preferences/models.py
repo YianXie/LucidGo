@@ -1,9 +1,6 @@
 from copy import deepcopy
 
-from django.contrib.auth import get_user_model
 from django.db import models
-
-User = get_user_model()
 
 DEFAULT_GENERAL_SETTINGS = {"auto_save_games": False}
 
@@ -62,7 +59,8 @@ def get_default_analysis_config() -> dict:
 
 
 class UserSettings(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="settings")  # type: ignore
+    """The settings of the person running LucidGo: there is one row."""
+
     general_settings = models.JSONField(default=get_default_general_settings)
     analysis_config = models.JSONField(default=get_default_analysis_config)
 
@@ -71,4 +69,10 @@ class UserSettings(models.Model):
         verbose_name_plural = "user settings"
 
     def __str__(self) -> str:
-        return f"User settings for {self.user.get_username()}"
+        return "User settings"
+
+    @classmethod
+    def load(cls) -> "UserSettings":
+        """Return the settings row, creating it with the defaults if needed."""
+        settings = cls.objects.order_by("pk").first()
+        return settings if settings is not None else cls.objects.create()

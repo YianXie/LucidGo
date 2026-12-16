@@ -9,7 +9,7 @@ import {
     ConfigTextField,
 } from "@/components/settings/ConfigFields";
 import { ANALYSIS_RIGHT_PANEL_WIDTH } from "@/constants";
-import { useAuth } from "@/contexts/AuthContext";
+import { useSettings } from "@/contexts/SettingsContext";
 import useAvailableModels from "@/hooks/useAvailableModels";
 import usePageTitle from "@/hooks/usePageTitle";
 import useSelfPlay from "@/hooks/useSelfPlay";
@@ -43,7 +43,7 @@ const noop = () => {};
 const SelfPlay = () => {
     usePageTitle("Self-play");
 
-    const { userSettings } = useAuth();
+    const { userSettings } = useSettings();
     const availableModels = useAvailableModels();
     const initialConfig = userSettings.analysis_config;
 

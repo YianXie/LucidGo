@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 
 import App from "./App";
 import ThemeWrapper from "./components/common/ThemeWrapper";
-import { AuthProvider } from "./contexts/AuthContext";
+import { SettingsProvider } from "./contexts/SettingsContext";
 
 // After a new deploy, an open tab can ask for a page file that no longer
 // exists. Reload once to pick up the new files.
@@ -28,9 +28,9 @@ if (!rootEl) {
 createRoot(rootEl).render(
     // <StrictMode>
     <ThemeWrapper>
-        <AuthProvider>
+        <SettingsProvider>
             <App />
-        </AuthProvider>
+        </SettingsProvider>
     </ThemeWrapper>
     // </StrictMode>
 );

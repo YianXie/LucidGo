@@ -41,7 +41,7 @@ make run-all
 | Backend   | `http://localhost:8000` |
 | LucidTree | `http://localhost:9000` |
 
-Register an account to save games. Accounts and games are stored only in your local database.
+There is no login. Saved games and settings are stored only in your local database (`backend/db.sqlite3`).
 
 Options for `make setup` and `make run-all`:
 
