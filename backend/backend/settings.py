@@ -1,5 +1,4 @@
 import os
-from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -45,19 +44,13 @@ ALLOWED_HOSTS = [
 
 # REST Framework Settings
 
+# LucidGo runs on the user's own machine for one person, so the API has no
+# accounts or logins: every request is anonymous and allowed.
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.AllowAny",
     ],
-    "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
-        "rest_framework.authentication.SessionAuthentication",
-    ],
-}
-
-SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
 }
 
 
@@ -71,9 +64,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
-    "rest_framework_simplejwt",
     "api",
-    "auth",
+    "preferences",
     "corsheaders",
 ]
 

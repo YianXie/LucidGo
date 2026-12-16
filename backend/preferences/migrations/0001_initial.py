@@ -4,7 +4,7 @@ import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
-import auth.models
+import preferences.models
 
 
 class Migration(migrations.Migration):
@@ -29,11 +29,15 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "general_settings",
-                    models.JSONField(default=auth.models.get_default_general_settings),
+                    models.JSONField(
+                        default=preferences.models.get_default_general_settings
+                    ),
                 ),
                 (
                     "analysis_config",
-                    models.JSONField(default=auth.models.get_default_analysis_config),
+                    models.JSONField(
+                        default=preferences.models.get_default_analysis_config
+                    ),
                 ),
                 (
                     "user",

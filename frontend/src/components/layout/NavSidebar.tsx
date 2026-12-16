@@ -1,15 +1,12 @@
-import { useAuth } from "@/contexts/AuthContext";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import DescriptionIcon from "@mui/icons-material/Description";
 import FeedbackIcon from "@mui/icons-material/Feedback";
+import FolderIcon from "@mui/icons-material/Folder";
 import HomeIcon from "@mui/icons-material/Home";
-import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
-import PersonIcon from "@mui/icons-material/Person";
 import SettingsIcon from "@mui/icons-material/Settings";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
 import AppBar from "@mui/material/AppBar";
-import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
@@ -18,17 +15,17 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
 import Toolbar from "@mui/material/Toolbar";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { type ReactNode, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import logo from "/logo.png";
+
+const FEEDBACK_FORM_URL = "https://forms.gle/UUfoY7uhRBXSqvux8";
 
 // Visible outline for keyboard users (the default ripple is too faint).
 const focusRing = {
@@ -39,45 +36,60 @@ const focusRing = {
     },
 };
 
+interface NavItem {
+    icon: ReactNode;
+    label: string;
+    path: string;
+}
+
 const NavSidebar = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down("md"));
     const [mobileOpen, setMobileOpen] = useState(false);
-    const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(
-        null
-    );
-    const { isAuthenticated, user } = useAuth();
 
-    const analyzeLink = isAuthenticated ? "/analyze" : "/demo";
-
-    const navItems = [
+    const navItems: NavItem[] = [
         { icon: <HomeIcon />, label: "Home", path: "/" },
-        {
-            icon: <BarChartIcon />,
-            label: isAuthenticated ? "Analyze" : "Demo",
-            path: analyzeLink,
-        },
+        { icon: <BarChartIcon />, label: "Analyze", path: "/analyze" },
         { icon: <SmartToyIcon />, label: "AI self-play", path: "/self-play" },
+        { icon: <FolderIcon />, label: "Saved games", path: "/games" },
         { icon: <DescriptionIcon />, label: "Docs", path: "/docs" },
     ];
 
-    const accountMenuItems = [
-        { label: "Profile", icon: <PersonIcon />, path: "/profile" },
-        { label: "Settings", icon: <SettingsIcon />, path: "/settings" },
-        {
-            label: "Feedback Form",
-            icon: <FeedbackIcon />,
-            path: "https://forms.gle/UUfoY7uhRBXSqvux8",
-        },
-        { label: "Logout", icon: <LogoutIcon />, path: "/logout" },
+    // Pinned to the bottom of the desktop sidebar.
+    const bottomItems: NavItem[] = [
+        { icon: <SettingsIcon />, label: "Settings", path: "/settings" },
     ];
+
+    const openFeedbackForm = () =>
+        window.open(FEEDBACK_FORM_URL, "_blank", "noopener,noreferrer");
 
     const isActive = (path: string) =>
         path === "/"
             ? location.pathname === "/"
             : location.pathname.startsWith(path);
+
+    const renderDesktopItem = (item: NavItem) => (
+        <Tooltip key={item.path} title={item.label} placement="right" arrow>
+            <IconButton
+                size="medium"
+                onClick={() => navigate(item.path)}
+                aria-label={item.label}
+                aria-current={isActive(item.path) ? "page" : undefined}
+                sx={{
+                    borderRadius: "50%",
+                    color: isActive(item.path) ? "primary.main" : undefined,
+                    bgcolor: isActive(item.path)
+                        ? (t) => alpha(t.palette.primary.main, 0.12)
+                        : undefined,
+                    ...focusRing,
+                }}
+            >
+                {item.icon}
+            </IconButton>
+        </Tooltip>
+    );
 
     if (!isMobile) {
         return (
@@ -103,91 +115,21 @@ const NavSidebar = () => {
                     zIndex: (t) => t.zIndex.drawer,
                 }}
             >
-                {navItems.map((item) => (
-                    <Tooltip
-                        key={item.path}
-                        title={item.label}
-                        placement="right"
-                        arrow
-                    >
-                        <IconButton
-                            size="medium"
-                            onClick={() => navigate(item.path)}
-                            aria-current={
-                                isActive(item.path) ? "page" : undefined
-                            }
-                            sx={{
-                                borderRadius: "50%",
-                                color: isActive(item.path)
-                                    ? "primary.main"
-                                    : undefined,
-                                bgcolor: isActive(item.path)
-                                    ? (t) => alpha(t.palette.primary.main, 0.12)
-                                    : undefined,
-                                ...focusRing,
-                            }}
-                        >
-                            {item.icon}
-                        </IconButton>
-                    </Tooltip>
-                ))}
+                {navItems.map(renderDesktopItem)}
 
                 <Box sx={{ flex: 1 }} />
 
-                {/* Account avatar */}
-                <Tooltip
-                    title={isAuthenticated ? "Account" : "Login / Register"}
-                    placement="right"
-                    arrow
-                >
+                {bottomItems.map(renderDesktopItem)}
+                <Tooltip title="Feedback form" placement="right" arrow>
                     <IconButton
-                        onClick={(e) => setAccountAnchor(e.currentTarget)}
-                        sx={{ p: 0.5, ...focusRing }}
+                        size="medium"
+                        onClick={openFeedbackForm}
+                        aria-label="Feedback form"
+                        sx={{ borderRadius: "50%", ...focusRing }}
                     >
-                        <Avatar
-                            sizes="small"
-                            sx={{
-                                width: 34,
-                                height: 34,
-                                bgcolor: "primary.main",
-                            }}
-                        >
-                            {isAuthenticated && user?.email
-                                ? (user.email as string).charAt(0).toUpperCase()
-                                : "+"}
-                        </Avatar>
+                        <FeedbackIcon />
                     </IconButton>
                 </Tooltip>
-
-                <Menu
-                    anchorEl={accountAnchor}
-                    open={Boolean(accountAnchor)}
-                    onClose={() => setAccountAnchor(null)}
-                    onClick={() => setAccountAnchor(null)}
-                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                    transformOrigin={{ vertical: "bottom", horizontal: "left" }}
-                    disableScrollLock
-                >
-                    {isAuthenticated ? (
-                        accountMenuItems.map((item) => (
-                            <MenuItem
-                                key={item.label}
-                                component={Link}
-                                to={item.path}
-                            >
-                                <ListItemIcon>{item.icon}</ListItemIcon>
-                                {item.label}
-                            </MenuItem>
-                        ))
-                    ) : (
-                        <MenuItem component={Link} to="/login">
-                            <ListItemIcon>
-                                <PersonIcon />
-                            </ListItemIcon>
-                            Login / Register
-                        </MenuItem>
-                    )}
-                </Menu>
             </Box>
         );
     }
@@ -196,7 +138,7 @@ const NavSidebar = () => {
     const drawer = (
         <Box onClick={() => setMobileOpen(false)}>
             <List>
-                {navItems.map((item) => (
+                {[...navItems, ...bottomItems].map((item) => (
                     <ListItem key={item.path} disablePadding>
                         <ListItemButton
                             onClick={() => navigate(item.path)}
@@ -207,25 +149,14 @@ const NavSidebar = () => {
                         </ListItemButton>
                     </ListItem>
                 ))}
-                {isAuthenticated ? (
-                    accountMenuItems.map((item) => (
-                        <ListItem key={item.label} disablePadding>
-                            <ListItemButton onClick={() => navigate(item.path)}>
-                                <ListItemIcon>{item.icon}</ListItemIcon>
-                                <ListItemText primary={item.label} />
-                            </ListItemButton>
-                        </ListItem>
-                    ))
-                ) : (
-                    <ListItem disablePadding>
-                        <ListItemButton onClick={() => navigate("/login")}>
-                            <ListItemIcon>
-                                <PersonIcon />
-                            </ListItemIcon>
-                            <ListItemText primary="Login / Register" />
-                        </ListItemButton>
-                    </ListItem>
-                )}
+                <ListItem disablePadding>
+                    <ListItemButton onClick={openFeedbackForm}>
+                        <ListItemIcon>
+                            <FeedbackIcon />
+                        </ListItemIcon>
+                        <ListItemText primary="Feedback form" />
+                    </ListItemButton>
+                </ListItem>
             </List>
         </Box>
     );

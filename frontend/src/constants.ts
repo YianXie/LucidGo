@@ -330,11 +330,8 @@ export const GET_GAME_DATA_URL = "/api/get-game-data/";
 /** The URL to get/put the games */
 export const GAMES_URL = "/api/games/";
 
-/** The URL to get/put user settings */
-export const USER_SETTINGS_URL = "/auth/user/settings/";
-
-/** Regex pattern for validating emails */
-export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The URL to get/put the saved settings */
+export const USER_SETTINGS_URL = "/api/settings/";
 
 /** The default analysis config */
 export const DEFAULT_USER_SETTINGS: UserSettings = {

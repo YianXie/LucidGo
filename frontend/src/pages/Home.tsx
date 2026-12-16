@@ -1,5 +1,4 @@
 import Footer from "@/components/layout/Footer";
-import { useAuth } from "@/contexts/AuthContext";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -18,7 +17,6 @@ import usePageTitle from "../hooks/usePageTitle";
 const Home = () => {
     usePageTitle("Home");
 
-    const { isAuthenticated } = useAuth();
     const [imageHovered, hoverProps] = useHover();
     const navigate = useNavigate();
 
@@ -63,9 +61,7 @@ const Home = () => {
                     <Button
                         variant="contained"
                         size="large"
-                        onClick={() =>
-                            navigate(isAuthenticated ? "/analyze" : "/demo")
-                        }
+                        onClick={() => navigate("/analyze")}
                         sx={{
                             px: 4,
                             py: 1.5,
@@ -73,7 +69,7 @@ const Home = () => {
                             fontSize: "1rem",
                         }}
                     >
-                        {isAuthenticated ? "Analyze" : "Demo"}
+                        Analyze
                     </Button>
                     <Button
                         variant="outlined"
@@ -103,9 +99,7 @@ const Home = () => {
                         position: "relative",
                         mt: 4,
                     }}
-                    onClick={() =>
-                        navigate(isAuthenticated ? "/analyze" : "/demo")
-                    }
+                    onClick={() => navigate("/analyze")}
                     {...hoverProps}
                 >
                     <CardActionArea>
@@ -150,9 +144,7 @@ const Home = () => {
                             >
                                 <OpenInNewIcon sx={{ fontSize: 48, mb: 2 }} />
                                 <Typography variant="h5" fontWeight={500}>
-                                    {isAuthenticated
-                                        ? "Start analyzing"
-                                        : "Try it out"}
+                                    Start analyzing
                                 </Typography>
                             </CardContent>
                         )}

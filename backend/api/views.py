@@ -5,8 +5,6 @@ from django.conf import settings
 from django.db.models import Count, Max
 from rest_framework import status  # type: ignore
 from rest_framework.generics import get_object_or_404  # type: ignore
-from rest_framework.permissions import AllowAny  # type: ignore
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request  # type: ignore
 from rest_framework.response import Response  # type: ignore
 from rest_framework.views import APIView  # type: ignore
@@ -112,8 +110,6 @@ def forward_to_lucidtree(
 
 
 class HealthView(APIView):
-    permission_classes = [AllowAny]
-
     def get(self, request: Request) -> Response:
         return Response(
             {"message": "OK"},
@@ -124,15 +120,11 @@ class HealthView(APIView):
 class ModelsView(APIView):
     """The model versions LucidTree can analyze with (for the settings picker)."""
 
-    permission_classes = [AllowAny]
-
     def get(self, request: Request) -> Response:
         return forward_to_lucidtree("/api/models/", method="GET")
 
 
 class AnalyzeView(APIView):
-    permission_classes = [AllowAny]
-
     def post(self, request: Request) -> Response:
         if not request.data:
             return Response(
@@ -143,8 +135,6 @@ class AnalyzeView(APIView):
 
 
 class WinrateView(APIView):
-    permission_classes = [AllowAny]
-
     def post(self, request: Request) -> Response:
         if not request.data:
             return Response(
@@ -154,8 +144,6 @@ class WinrateView(APIView):
 
 
 class GetGameDataView(APIView):
-    permission_classes = [AllowAny]
-
     def post(self, request: Request) -> Response:
         if not request.data:
             return Response(
@@ -219,24 +207,16 @@ class GetGameDataView(APIView):
 
 
 class GameCreateView(APIView):
-    permission_classes = [IsAuthenticated]
-
     def get(self, request: Request) -> Response:
-        games = (
-            Game.objects.filter(user=request.user)
-            .annotate(
-                analysis_count=Count("analysis_sessions"),
-                last_analyzed_at=Max("analysis_sessions__created_at"),
-            )
-            .order_by("-updated_at")
-        )
+        games = Game.objects.annotate(
+            analysis_count=Count("analysis_sessions"),
+            last_analyzed_at=Max("analysis_sessions__created_at"),
+        ).order_by("-updated_at")
         serializer = GameListSerializer(games, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def post(self, request: Request) -> Response:
-        serializer = GameCreateSerializer(
-            data=request.data, context={"request": request}
-        )
+        serializer = GameCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         game = serializer.save()
         return Response(
@@ -246,24 +226,20 @@ class GameCreateView(APIView):
 
 
 class GameDetailView(APIView):
-    permission_classes = [IsAuthenticated]
-
     def get(self, request: Request, game_id: str) -> Response:
-        game = get_object_or_404(Game, id=game_id, user=request.user)
+        game = get_object_or_404(Game, id=game_id)
         serializer = GameDetailSerializer(game)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def delete(self, request: Request, game_id: str) -> Response:
-        game = get_object_or_404(Game, id=game_id, user=request.user)
+        game = get_object_or_404(Game, id=game_id)
         game.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AnalysisSessionCreateView(APIView):
-    permission_classes = [IsAuthenticated]
-
     def post(self, request: Request, game_id: str) -> Response:
-        game = get_object_or_404(Game, id=game_id, user=request.user)
+        game = get_object_or_404(Game, id=game_id)
         serializer = AnalysisSessionCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -293,18 +269,12 @@ class AnalysisSessionCreateView(APIView):
 
 
 class AnalysisSessionDetailView(APIView):
-    permission_classes = [IsAuthenticated]
-
     def get(self, request: Request, game_id: str, session_id: str) -> Response:
-        session = get_object_or_404(
-            AnalysisSession, id=session_id, game__id=game_id, game__user=request.user
-        )
+        session = get_object_or_404(AnalysisSession, id=session_id, game__id=game_id)
         serializer = AnalysisSessionDetailSerializer(session)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def delete(self, request: Request, game_id: str, session_id: str) -> Response:
-        session = get_object_or_404(
-            AnalysisSession, id=session_id, game__id=game_id, game__user=request.user
-        )
+        session = get_object_or_404(AnalysisSession, id=session_id, game__id=game_id)
         session.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

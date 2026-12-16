@@ -9,7 +9,7 @@ import {
     SGF_SAMPLE,
     SGF_SAMPLE_GAME_DATA,
 } from "@/constants";
-import { useAuth } from "@/contexts/AuthContext";
+import { useSettings } from "@/contexts/SettingsContext";
 import usePageTitle from "@/hooks/usePageTitle";
 import {
     type AnalysisConfig,
@@ -48,7 +48,7 @@ const defaultBoard = (analysisConfig: AnalysisConfig): GameState => ({
 const Demo = () => {
     usePageTitle("Demo");
 
-    const { userSettings } = useAuth();
+    const { userSettings } = useSettings();
 
     const gameBoardRefs = useRef<Record<number, GameBoardHandle | null>>({});
 
