@@ -38,7 +38,6 @@ const AnalysisActionButtons = ({
                             variant="outlined"
                             color="error"
                             onClick={onReset}
-                            disabled={disabled}
                             fullWidth
                             sx={{
                                 "&:hover": {
@@ -51,12 +50,7 @@ const AnalysisActionButtons = ({
                         </Button>
                     </Grow>
                     <Grow in={true} timeout="auto">
-                        <Button
-                            variant="contained"
-                            onClick={onSave}
-                            disabled={disabled}
-                            fullWidth
-                        >
+                        <Button variant="contained" onClick={onSave} fullWidth>
                             Save
                         </Button>
                     </Grow>

@@ -18,13 +18,22 @@ const MAX_RETRY_WAIT_SECONDS = 60;
  * slows down to the allowed rate instead of losing positions. The wait comes
  * from the Retry-After header when present. Other errors are thrown as usual.
  */
-export const postWithRateLimitRetry = async <T>(url: string, body: unknown) => {
+export const postWithRateLimitRetry = async <T>(
+    url: string,
+    body: unknown,
+    /** Aborting it cancels the request and any wait before a retry. */
+    signal?: AbortSignal
+) => {
     for (let attempt = 0; ; attempt++) {
         try {
-            return await api.post<T>(url, body);
+            return await api.post<T>(url, body, { signal });
         } catch (err) {
             const response = (err as AxiosError).response;
-            if (response?.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) {
+            if (
+                signal?.aborted ||
+                response?.status !== 429 ||
+                attempt >= MAX_RATE_LIMIT_RETRIES
+            ) {
                 throw err;
             }
             const retryAfter = Number(response.headers?.["retry-after"]);

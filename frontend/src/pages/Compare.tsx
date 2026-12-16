@@ -17,6 +17,7 @@ import {
     POST_WINRATE_URL,
 } from "@/constants";
 import { useSettings } from "@/contexts/SettingsContext";
+import useMoveKeys from "@/hooks/useMoveKeys";
 import usePageTitle from "@/hooks/usePageTitle";
 import {
     type AiViewSettings,
@@ -34,6 +35,7 @@ import {
     withAnalysisAt,
 } from "@/utils/analysis";
 import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
+import { analyzeAllMessage, analyzeAllPositions } from "@/utils/analyzeAll";
 import { DEFAULT_AI_VIEW } from "@/utils/board";
 import {
     buildAnalysisRequest,
@@ -64,6 +66,7 @@ type CompareLane = {
     draftAnalysisConfig: AnalysisConfig;
     loading: boolean;
     loadedValue: number | null;
+    loadingLabel?: string | null;
 };
 
 const Compare = () => {
@@ -90,6 +93,12 @@ const Compare = () => {
     const [bootstrapped, setBootstrapped] = useState<boolean>(false);
 
     const gameBoardRef = useRef<GameBoardHandle | null>(null);
+    // Analyze All Moves runs in flight (one per lane); Cancel stops them all.
+    const analyzeAllControllers = useRef(new Set<AbortController>());
+    useEffect(() => {
+        const controllers = analyzeAllControllers.current;
+        return () => controllers.forEach((c) => c.abort());
+    }, []);
 
     useEffect(() => {
         if (gameIDs.length < 2 || gameIDs.length > MAX_COMPARE_LANES) {
@@ -191,13 +200,33 @@ const Compare = () => {
 
     const moves = gameData?.moves ?? [];
 
-    const analyzeMoveForLane = async (
-        laneIndex: number,
-        moveIndex: number
-    ): Promise<AnalysisResult | null> => {
+    /**
+     * The config a lane analyzes with: what its settings panel shows.
+     * Unsaved edits are applied first.
+     */
+    const applyDraftConfig = (laneIndex: number): AnalysisConfig => {
         const lane = lanes[laneIndex];
-        if (!lane || !gameData) return null;
+        if (
+            JSON.stringify(lane.analysisConfig) ===
+            JSON.stringify(lane.draftAnalysisConfig)
+        ) {
+            return lane.analysisConfig;
+        }
+        const next = sanitizeAnalysisConfig(lane.draftAnalysisConfig);
+        updateLane(laneIndex, {
+            analysisConfig: next,
+            draftAnalysisConfig: structuredClone(next),
+        });
+        return next;
+    };
 
+    /** Analyze one position. Throws on failure; the caller reports it. */
+    const requestAnalysis = async (
+        analysisConfig: AnalysisConfig,
+        moveIndex: number,
+        signal?: AbortSignal
+    ): Promise<AnalysisResult> => {
+        if (!gameData) throw new Error("No game loaded");
         const pastMoves = toGtpMoves(
             gameData.moves,
             moveIndex,
@@ -211,36 +240,27 @@ const Compare = () => {
 
         // Disable the prediction graph feature for better performance
         // Since the comparison page does not support prediction graph
-        const laneAnalysisConfigCopy = structuredClone(lane.analysisConfig);
-        laneAnalysisConfigCopy.output.include_prediction_graphs = false;
-        const request = buildAnalysisRequest(
-            laneAnalysisConfigCopy,
-            pastMoves,
-            toPlay
+        const configCopy = structuredClone(analysisConfig);
+        configCopy.output.include_prediction_graphs = false;
+        const request = buildAnalysisRequest(configCopy, pastMoves, toPlay);
+        const { data } = await postWithRateLimitRetry<AnalysisResult>(
+            POST_ANALYSIS_URL,
+            request,
+            signal
         );
-        try {
-            const { data } = await postWithRateLimitRetry<AnalysisResult>(
-                POST_ANALYSIS_URL,
-                request
-            );
-            return data;
-        } catch (error) {
-            toast.error(
-                `Error analyzing move ${moveIndex + 1} on lane "${lane.name}": ${getErrorMessage(error)}`
-            );
-            console.error(
-                `Error analyzing move ${moveIndex + 1} on lane "${lane.name}":`,
-                error
-            );
-            return null;
-        }
+        return data;
     };
 
     const onGenerateWinrateForLane = async (laneIndex: number) => {
         const lane = lanes[laneIndex];
         if (!lane || !gameData) return;
+        const config = applyDraftConfig(laneIndex);
 
-        updateLane(laneIndex, { loading: true, loadedValue: null });
+        updateLane(laneIndex, {
+            loading: true,
+            loadedValue: null,
+            loadingLabel: "Generating the win rate graph…",
+        });
 
         const pastMoves = toGtpMoves(
             gameData.moves,
@@ -248,7 +268,7 @@ const Compare = () => {
             gameData.setup_stones
         );
 
-        const request = buildWinrateRequest(pastMoves, lane.analysisConfig);
+        const request = buildWinrateRequest(pastMoves, config);
         try {
             const { data } = await postWithRateLimitRetry<WinrateResult>(
                 POST_WINRATE_URL,
@@ -263,58 +283,89 @@ const Compare = () => {
             });
         } catch (error) {
             toast.error(
-                `Error generating winrate for lane "${lane.name}": ${getErrorMessage(error)}`
+                `Couldn't generate the win rate for "${lane.name}": ${getErrorMessage(error)}`
             );
             console.error(
                 `Error generating winrate for lane "${lane.name}":`,
                 error
             );
         } finally {
-            updateLane(laneIndex, { loading: false });
+            updateLane(laneIndex, { loading: false, loadingLabel: null });
         }
     };
 
     const onAnalyzeCurrentMoveForLane = async (laneIndex: number) => {
         const lane = lanes[laneIndex];
         if (!lane || !gameData) return;
+        const config = applyDraftConfig(laneIndex);
 
-        updateLane(laneIndex, { loading: true, loadedValue: null });
+        updateLane(laneIndex, {
+            loading: true,
+            loadedValue: null,
+            loadingLabel: `Analyzing move ${currentMoveIndex}…`,
+        });
 
-        const result = await analyzeMoveForLane(laneIndex, currentMoveIndex);
-        const totalMoves = gameData.moves.length;
-        const next = withAnalysisAt(
-            lane.analysisData,
-            totalMoves,
-            currentMoveIndex,
-            result
-        );
+        let next = lane.analysisData;
+        try {
+            const result = await requestAnalysis(config, currentMoveIndex);
+            next = withAnalysisAt(
+                lane.analysisData,
+                gameData.moves.length,
+                currentMoveIndex,
+                result
+            );
+        } catch (error) {
+            toast.error(
+                `Couldn't analyze move ${currentMoveIndex} for "${lane.name}": ${getErrorMessage(error)}`
+            );
+            console.error(`Error analyzing move ${currentMoveIndex}:`, error);
+        }
 
-        updateLane(laneIndex, { analysisData: next, loading: false });
+        updateLane(laneIndex, {
+            analysisData: next,
+            loading: false,
+            loadingLabel: null,
+        });
     };
 
     const onAnalyzeAllMovesForLane = async (laneIndex: number) => {
         const lane = lanes[laneIndex];
         if (!lane || !gameData) return;
+        const config = applyDraftConfig(laneIndex);
+        const numMoves = gameData.moves.length;
 
-        updateLane(laneIndex, { loading: true, loadedValue: null });
+        const controller = new AbortController();
+        analyzeAllControllers.current.add(controller);
+        updateLane(laneIndex, { loading: true, loadedValue: 0 });
 
-        const denom = Math.max(gameData.moves.length, 1);
-        // Keep null slots for failed positions so indices stay aligned.
-        const analysisResults: (AnalysisResult | null)[] = [];
-        for (let i = 0; i <= gameData.moves.length; i++) {
-            analysisResults.push(await analyzeMoveForLane(laneIndex, i));
-            updateLane(laneIndex, {
-                loadedValue: (100 / denom) * i,
-            });
-        }
+        const outcome = await analyzeAllPositions({
+            numMoves,
+            existing: lane.analysisData,
+            signal: controller.signal,
+            analyze: (position) =>
+                requestAnalysis(config, position, controller.signal),
+            onProgress: (position) =>
+                updateLane(laneIndex, {
+                    loadedValue: (100 / (numMoves + 1)) * position,
+                    loadingLabel: `Analyzing move ${position} of ${numMoves}`,
+                }),
+        });
+        analyzeAllControllers.current.delete(controller);
 
         updateLane(laneIndex, {
             loadedValue: null,
-            analysisData: analysisResults,
-            winrate: winrateFromResults(analysisResults),
+            loadingLabel: null,
+            analysisData: outcome.results,
+            winrate: winrateFromResults(outcome.results),
             loading: false,
         });
+
+        const message = analyzeAllMessage(outcome, numMoves);
+        if (message) toast[message.level](`${lane.name}: ${message.text}`);
     };
+
+    const cancelAnalyzeAll = () =>
+        analyzeAllControllers.current.forEach((c) => c.abort());
 
     const runForAllLanes = async (fn: (laneIndex: number) => Promise<void>) => {
         await Promise.all(lanes.map((_, idx) => fn(idx)));
@@ -411,7 +462,15 @@ const Compare = () => {
 
     const activeLane = lanes[activeLaneIndex];
     const isAnyLoading = lanes.some((l) => l.loading);
-    const aggregatedLoadedValue = activeLane?.loadedValue ?? null;
+    // Show the progress of a lane that is actually running.
+    const progressLane =
+        activeLane?.loading && activeLane.loadedValue !== null
+            ? activeLane
+            : (lanes.find((l) => l.loading && l.loadedValue !== null) ??
+              lanes.find((l) => l.loading));
+    const aggregatedLoadedValue = progressLane?.loadedValue ?? null;
+
+    useMoveKeys(bootstrapped && !isAnyLoading ? onMoveChange : null);
 
     const sidebarProps = {
         lanes: sidebarLanes,
@@ -522,6 +581,12 @@ const Compare = () => {
                             overlays={overlays}
                             isLoading={isAnyLoading}
                             loadedValue={aggregatedLoadedValue}
+                            loadingLabel={progressLane?.loadingLabel}
+                            onCancelLoading={
+                                aggregatedLoadedValue !== null
+                                    ? cancelAnalyzeAll
+                                    : undefined
+                            }
                             live={false}
                             analysisConfig={
                                 activeLane?.analysisConfig ??

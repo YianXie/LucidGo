@@ -1,7 +1,9 @@
 import AnalysisActionButtons from "@/components/board/AnalysisActionButtons";
 import Controls from "@/components/board/Controls";
 import GameBoard, { type GameBoardHandle } from "@/components/board/GameBoard";
+import GameInfo from "@/components/board/GameInfo";
 import SearchCutShortNote from "@/components/board/SearchCutShortNote";
+import TopMovesTable from "@/components/board/TopMovesTable";
 import WinRate from "@/components/board/WinRate";
 import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
 import { ANALYSIS_RIGHT_PANEL_WIDTH } from "@/constants";
@@ -14,6 +16,9 @@ import {
     type GameState,
     type HistoryAnalysisSession,
 } from "@/types/game";
+import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
+import { positionSummary } from "@/utils/position";
+import { movesToSgf } from "@/utils/sgf";
 import BookmarkIcon from "@mui/icons-material/Bookmark";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import CheckIcon from "@mui/icons-material/Check";
@@ -34,7 +39,8 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "react-toastify";
 
 const Game = ({
     gameIndex,
@@ -66,6 +72,9 @@ const Game = ({
     isDeleting = false,
     numGames,
     compareOk,
+    active = false,
+    onActivate,
+    onCancelLoading,
 }: {
     gameIndex: number;
     gameState: GameState;
@@ -98,6 +107,11 @@ const Game = ({
     isDeleting?: boolean;
     numGames: number;
     compareOk?: boolean;
+    /** This board receives the keyboard shortcuts (outlined when several). */
+    active?: boolean;
+    onActivate?: () => void;
+    /** Cancels the running Analyze All Moves. */
+    onCancelLoading?: () => void;
 }) => {
     const [compareCheckboxTooltipTitle, setCompareCheckboxTooltipTitle] =
         useState("");
@@ -149,6 +163,36 @@ const Game = ({
         thisSelected,
     ]);
 
+    const moveIndex = gameState.currentMoveIndex ?? 0;
+    const summary = useMemo(
+        () =>
+            gameState.gameData
+                ? positionSummary(gameState.gameData, moveIndex)
+                : null,
+        [gameState.gameData, moveIndex]
+    );
+    const currentResult = gameState.analysisData?.[moveIndex];
+
+    // The top move shown on the board: the table row under the pointer,
+    // else the one pinned by a click. Both belong to one position.
+    const [pinnedMove, setPinnedMove] = useState<number | null>(null);
+    const [hoveredMove, setHoveredMove] = useState<number | null>(null);
+    useEffect(() => {
+        setPinnedMove(null);
+        setHoveredMove(null);
+    }, [moveIndex, currentResult]);
+
+    const topMovesTable =
+        summary && !gameState.live && gameState.aiView.showRecommendedMoves ? (
+            <TopMovesTable
+                result={currentResult}
+                toPlay={summary.toPlay}
+                selectedIndex={pinnedMove}
+                onSelect={setPinnedMove}
+                onPreview={setHoveredMove}
+            />
+        ) : null;
+
     const handleMoveChange = (amount: number) => {
         const current = gameState.currentMoveIndex ?? 0;
         updateGame({
@@ -163,7 +207,7 @@ const Game = ({
     };
 
     const controlsProps = {
-        maxMove: gameState.gameData?.moves.length as number,
+        maxMove: gameState.gameData?.moves.length,
         live: gameState.live,
         currentMoveIndex: gameState.currentMoveIndex,
         onMoveChange: handleMoveChange,
@@ -189,6 +233,8 @@ const Game = ({
 
     return (
         <Stack
+            onPointerDownCapture={onActivate}
+            onFocusCapture={onActivate}
             gap={2}
             direction={{ xs: "column", md: "row" }}
             alignItems={{ xs: "stretch", md: "flex-start" }}
@@ -219,6 +265,9 @@ const Game = ({
                     <TextField
                         variant="standard"
                         value={gameState.name ?? `Board ${gameIndex + 1}`}
+                        slotProps={{
+                            htmlInput: { "aria-label": "Board name" },
+                        }}
                         onChange={(event) =>
                             updateGame({
                                 name: event.target.value,
@@ -232,8 +281,8 @@ const Game = ({
                             },
                             "& .MuiInput-underline:hover:not(.Mui-disabled):before":
                                 {
-                                    borderBottom:
-                                        "1px solid rgba(0, 0, 0, 0.87)",
+                                    borderBottom: "1px solid",
+                                    borderBottomColor: "text.primary",
                                 },
                         }}
                     />
@@ -270,6 +319,11 @@ const Game = ({
                                                 : void onSaveGame?.()
                                         }
                                         disabled={gameState.gameData === null}
+                                        aria-label={
+                                            gameState.gameID
+                                                ? "Unsave game"
+                                                : "Save game"
+                                        }
                                         color={
                                             gameState.gameID
                                                 ? "primary"
@@ -324,67 +378,130 @@ const Game = ({
                         )}
                     </Box>
                 </Stack>
-                <GameBoard
-                    ref={(handle) => {
-                        gameBoardRefs.current[gameIndex] = handle;
+                {gameState.gameData && summary && (
+                    <GameInfo gameData={gameState.gameData} summary={summary} />
+                )}
+                <Box
+                    sx={{
+                        // Marks the board the arrow keys act on.
+                        outline: active && numGames > 1 ? "2px solid" : "none",
+                        outlineColor: "primary.main",
+                        outlineOffset: 2,
                     }}
-                    gameData={gameState.gameData}
-                    overlays={[
-                        {
-                            analysisData: gameState.analysisData,
-                            color: "rgba(255, 0, 0, 1)",
-                        },
-                    ]}
-                    isLoading={gameState.loading}
-                    loadedValue={gameState.loadedValue}
-                    live={gameState.live}
-                    analysisConfig={gameState.analysisConfig}
-                    source={gameState.source}
-                    currentMoveIndex={gameState.currentMoveIndex}
-                    setCurrentMoveIndex={(move) =>
-                        updateGame({
-                            currentMoveIndex: move,
-                        })
-                    }
-                    showRecommendedMoves={gameState.aiView.showRecommendedMoves}
-                    showTerritory={gameState.aiView.showTerritory ?? true}
-                    onSourceChange={(source: GameSource) =>
-                        updateGame({
-                            source: source,
-                        })
-                    }
-                    onViewSample={() =>
-                        updateGame({
-                            source: "sample",
-                        })
-                    }
-                    onLive={() => {
-                        const liveData: GameData = {
-                            komi: 6.5,
-                            moves: [],
-                            size: 19,
-                            players: {
-                                black: "Black",
-                                white: "White",
+                >
+                    <GameBoard
+                        ref={(handle) => {
+                            gameBoardRefs.current[gameIndex] = handle;
+                        }}
+                        gameData={gameState.gameData}
+                        overlays={[
+                            {
+                                analysisData: gameState.analysisData,
+                                color: "rgba(255, 0, 0, 1)",
                             },
-                            winner: "Unknown",
-                        };
-                        updateGame({
-                            gameData: liveData,
-                            currentMoveIndex: 0,
-                            live: true,
-                        });
-                    }}
-                    onFileChange={(file) => updateGame({ file })}
-                    onMovesChange={(moves) =>
-                        // Keep gameData in sync with live play so the analysis
-                        // buttons see the moves actually on the board.
-                        gameState.gameData &&
-                        updateGame({
-                            gameData: { ...gameState.gameData, moves },
-                        })
-                    }
-                />
+                        ]}
+                        isLoading={gameState.loading}
+                        loadedValue={gameState.loadedValue}
+                        loadingLabel={gameState.loadingLabel}
+                        onCancelLoading={onCancelLoading}
+                        previewTopMoveIndex={hoveredMove ?? pinnedMove}
+                        userColor={gameState.userColor}
+                        live={gameState.live}
+                        // The AI plays with the settings shown in the panel.
+                        analysisConfig={sanitizeAnalysisConfig(
+                            gameState.draftAnalysisConfig
+                        )}
+                        source={gameState.source}
+                        currentMoveIndex={gameState.currentMoveIndex}
+                        setCurrentMoveIndex={(move) =>
+                            updateGame({
+                                currentMoveIndex: move,
+                            })
+                        }
+                        showRecommendedMoves={
+                            gameState.aiView.showRecommendedMoves
+                        }
+                        showTerritory={gameState.aiView.showTerritory ?? true}
+                        onSourceChange={(source: GameSource) =>
+                            updateGame({
+                                source: source,
+                            })
+                        }
+                        onViewSample={() =>
+                            updateGame({
+                                source: "sample",
+                            })
+                        }
+                        onLive={(userColor) => {
+                            const liveData: GameData = {
+                                komi: gameState.draftAnalysisConfig.general
+                                    .komi,
+                                moves: [],
+                                size: 19,
+                                players:
+                                    userColor === "B"
+                                        ? { black: "You", white: "AI" }
+                                        : { black: "AI", white: "You" },
+                                winner: "Unknown",
+                            };
+                            updateGame({
+                                gameData: liveData,
+                                currentMoveIndex: 0,
+                                live: true,
+                                source: "live",
+                                userColor,
+                            });
+                        }}
+                        onLiveGameEnd={(winner, moves) => {
+                            if (!gameState.gameData) return;
+                            // The finished game becomes an ordinary board:
+                            // step through it, analyze it, save it.
+                            const finished: GameData = {
+                                ...gameState.gameData,
+                                moves,
+                                winner: winner ?? "Unknown",
+                            };
+                            updateGame({
+                                live: false,
+                                gameData: finished,
+                                sgfContent: movesToSgf(finished),
+                                currentMoveIndex: moves.length,
+                            });
+                            const user = gameState.userColor ?? "B";
+                            toast.info(
+                                winner === null
+                                    ? "Both sides passed, so the game is over. You can now review and analyze it."
+                                    : winner === user.toLowerCase()
+                                      ? "The AI resigned. You win! You can now review and analyze the game."
+                                      : "You resigned. You can now review and analyze the game."
+                            );
+                        }}
+                        onFileChange={(file) => updateGame({ file })}
+                        onMovesChange={(moves) =>
+                            // Keep gameData in sync with live play so the analysis
+                            // buttons see the moves actually on the board.
+                            gameState.gameData &&
+                            updateGame({
+                                gameData: { ...gameState.gameData, moves },
+                            })
+                        }
+                    />
+                </Box>
+                {gameState.gameData && !gameState.live && (
+                    <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        component="p"
+                        sx={{
+                            mt: 0.5,
+                            px: 1,
+                            display: { xs: "none", md: "block" },
+                        }}
+                    >
+                        ← → step through the game (Shift for 5, Home/End for the
+                        first/last move). Click a point to try a move.
+                    </Typography>
+                )}
                 {gameState.aiView.showRecommendedMoves && (
                     <SearchCutShortNote
                         results={[
@@ -410,6 +527,7 @@ const Game = ({
                     {gameState.aiView.showWinrateGraph && (
                         <WinRate {...winRateProps} />
                     )}
+                    {topMovesTable}
                 </Box>
             </Box>
 
@@ -459,7 +577,23 @@ const Game = ({
                     </Box>
                 )}
 
-                {/* 3. Settings header */}
+                {/* 3. Top moves at this position */}
+                {topMovesTable && currentResult?.top_moves?.length ? (
+                    <Box
+                        sx={{
+                            borderBottom: 1,
+                            borderColor: "divider",
+                            flexShrink: 0,
+                            maxHeight: 220,
+                            overflowY: "auto",
+                            scrollbarWidth: "thin",
+                        }}
+                    >
+                        {topMovesTable}
+                    </Box>
+                ) : null}
+
+                {/* 4. Settings header */}
                 <Box
                     sx={{
                         px: 2,

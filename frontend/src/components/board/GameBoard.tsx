@@ -1,6 +1,7 @@
 import { postWithRateLimitRetry } from "@/api";
 import board_bg from "@/assets/images/board/board-bg.webp";
 import placeStoneSoundInstance from "@/assets/sounds/placeStoneSoundInstance";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import Upload from "@/components/common/Upload";
 import { BOARD_SIZE, GTP_LETTERS, POST_ANALYSIS_URL } from "@/constants";
 import {
@@ -18,8 +19,10 @@ import { isGtpPass, parseGtpBoardPoint } from "@/utils/coordinates";
 import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Board from "@sabaki/go-board";
 import {
@@ -56,13 +59,32 @@ type GameBoardProps = {
     setCurrentMoveIndex: (move: number) => void;
     onSourceChange: (source: GameSource) => void;
     onViewSample: () => void;
-    onLive: () => void;
+    /** Start a game against the AI, playing the given colour. */
+    onLive: (userColor: "B" | "W") => void;
     onFileChange: (file: File | null | undefined) => void;
     showRecommendedMoves?: boolean;
     /** Shade KataGo's territory estimate (single-overlay boards only). */
     showTerritory?: boolean;
     /** Called with the full move list whenever a move is played in live mode. */
     onMovesChange?: (moves: GameMove[]) => void;
+    /** The colour the user plays in live mode (default Black). */
+    userColor?: "B" | "W";
+    /**
+     * A live game ended: by resignation (`winner` is "b" or "w") or two
+     * passes (`winner` is null, the game is not scored).
+     */
+    onLiveGameEnd?: (winner: "b" | "w" | null, moves: GameMove[]) => void;
+    /** What the loading overlay says, e.g. "Analyzing move 12 of 200". */
+    loadingLabel?: string | null;
+    /** Shows a Cancel button on the loading overlay. */
+    onCancelLoading?: () => void;
+    /**
+     * A top move (index into top_moves) to show on the board with its
+     * follow-up line, e.g. the row selected in the top-moves table.
+     */
+    previewTopMoveIndex?: number | null;
+    /** In review mode, clicking a point tries a move there (default true). */
+    allowVariations?: boolean;
 };
 
 const NO_SETUP_STONES: GameMove[] = [];
@@ -100,6 +122,12 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             showRecommendedMoves = true,
             showTerritory = true,
             onMovesChange,
+            userColor = "B",
+            onLiveGameEnd,
+            loadingLabel,
+            onCancelLoading,
+            previewTopMoveIndex = null,
+            allowVariations = true,
         },
         ref
     ) {
@@ -127,6 +155,31 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         const hoveredTopMoveIdxRef = useRef<number | null>(null);
         const analysisHoverRef = useRef<(event: MouseEvent) => void>(() => {});
         const analysisLeaveRef = useRef<() => void>(() => {});
+        const reviewClickRef = useRef<(event: MouseEvent) => void>(() => {});
+        const reviewContextMenuRef = useRef<(event: MouseEvent) => void>(
+            () => {}
+        );
+        /** The legal point under the pointer in review mode, if any. */
+        const ghostRef = useRef<[number, number] | null>(null);
+
+        /**
+         * Moves the user is trying out from the current position. They are
+         * only shown on this board: the game itself is unchanged, and they
+         * are dropped when the position changes.
+         */
+        const [variation, setVariation] = useState<
+            [string, [number, number]][]
+        >([]);
+        /** Move number (1…N) of each variation stone, keyed "row,col". */
+        const variationNumbersRef = useRef(new Map<string, number>());
+
+        // Live play against the AI.
+        const [aiThinking, setAiThinking] = useState(false);
+        const aiThinkingRef = useRef(false);
+        aiThinkingRef.current = aiThinking;
+        /** Bumped whenever a pending AI reply must be ignored. */
+        const liveGenerationRef = useRef(0);
+        const [resignOpen, setResignOpen] = useState(false);
 
         useEffect(() => {
             if (!gameData) return;
@@ -144,8 +197,22 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             [currentMoveIndex, moves.length, setCurrentMoveIndex]
         );
 
-        const userColor = "B" as const;
-        const AIColor = "W" as const;
+        const AIColor = userColor === "B" ? ("W" as const) : ("B" as const);
+
+        // A variation belongs to one position: leaving it ends the variation.
+        const gameMoves = gameData?.moves;
+        useEffect(() => {
+            setVariation((prev) => (prev.length > 0 ? [] : prev));
+        }, [currentMoveIndex, gameMoves, live]);
+
+        useEffect(() => {
+            if (variation.length === 0) return;
+            const onKeyDown = (event: KeyboardEvent) => {
+                if (event.key === "Escape") setVariation([]);
+            };
+            window.addEventListener("keydown", onKeyDown);
+            return () => window.removeEventListener("keydown", onKeyDown);
+        }, [variation.length]);
 
         useEffect(() => {
             if (boardSize > 19 || boardSize < 2) {
@@ -213,9 +280,28 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                     g = g.makeMove(sign, [row, col]);
                 }
             }
+            const numbers = new Map<string, number>();
+            let lastVariationColor: string | null = null;
+            variation.forEach((move, index) => {
+                const [color, [row, col]] = move;
+                const sign = color.toUpperCase() === "B" ? 1 : -1;
+                const check = g.analyzeMove(sign, [row, col]);
+                if (check.suicide || check.ko || check.overwrite) return;
+                g = g.makeMove(sign, [row, col]);
+                numbers.set(`${row},${col}`, index + 1);
+                lastVariationColor = color.toUpperCase();
+            });
+            variationNumbersRef.current = numbers;
+            ghostRef.current = null;
             gameRef.current = g;
 
-            setToPlay(sideToMove(replayMoves, cm, setupStones));
+            setToPlay(
+                lastVariationColor
+                    ? lastVariationColor === "B"
+                        ? "W"
+                        : "B"
+                    : sideToMove(replayMoves, cm, setupStones)
+            );
 
             if (!canvasRef.current) return;
             const canvasContext = canvasRef.current.getContext("2d");
@@ -229,6 +315,8 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             overlays,
             showRecommendedMoves,
             showTerritory,
+            variation,
+            previewTopMoveIndex,
         ]);
 
         useEffect(() => {
@@ -269,14 +357,10 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         useEffect(() => {
             if (live || !gameData) return;
 
-            const handleClick = (event: MouseEvent) => {
-                event.preventDefault();
-                onMoveChange(1);
-            };
-            const handleContextMenu = (event: MouseEvent) => {
-                event.preventDefault();
-                onMoveChange(-1);
-            };
+            const handleClick = (event: MouseEvent) =>
+                reviewClickRef.current(event);
+            const handleContextMenu = (event: MouseEvent) =>
+                reviewContextMenuRef.current(event);
 
             const canvas = canvasRef.current;
             canvas?.addEventListener("click", handleClick, { passive: false });
@@ -502,15 +586,35 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
          *  player's last move so the turn returns to them instead of the
          *  board waiting forever on White. */
         const requestAIMove = (movesForRequest: GameMove[]) => {
+            const generation = ++liveGenerationRef.current;
+            setAiThinking(true);
             void getAIMove(movesForRequest).then((result) => {
+                // The game ended, or the move was taken back, meanwhile.
+                if (generation !== liveGenerationRef.current) return;
+                setAiThinking(false);
                 if (result.kind === "move" && tryPlayMove(result.move)) return;
                 if (result.kind === "pass") {
-                    setLiveMoves([...movesRef.current, [AIColor, null]]);
-                    toast.info("The AI passed");
+                    const previous =
+                        movesRef.current[movesRef.current.length - 1];
+                    const nextMoves: GameMove[] = [
+                        ...movesRef.current,
+                        [AIColor, null],
+                    ];
+                    setLiveMoves(nextMoves);
+                    if (previous && previous[1] === null) {
+                        endLiveGame(null, nextMoves);
+                    } else {
+                        toast.info(
+                            "The AI passed. Pass too to end the game, or keep playing."
+                        );
+                    }
                     return;
                 }
                 if (result.kind === "resign") {
-                    toast.info("The AI resigned");
+                    endLiveGame(
+                        userColor === "B" ? "b" : "w",
+                        movesRef.current
+                    );
                     return;
                 }
                 setLiveMoves(movesRef.current.slice(0, -1));
@@ -523,6 +627,49 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 );
             });
         };
+
+        /** Stop live play and hand the finished game to the parent. */
+        const endLiveGame = (
+            winner: "b" | "w" | null,
+            finalMoves: GameMove[]
+        ) => {
+            liveGenerationRef.current++;
+            setAiThinking(false);
+            onLiveGameEnd?.(winner, finalMoves);
+        };
+
+        /** Take back the user's last move, and the AI's reply to it. */
+        const handleUndo = () => {
+            if (aiThinkingRef.current) return;
+            const next = [...movesRef.current];
+            if (next[next.length - 1]?.[0].toUpperCase() === AIColor)
+                next.pop();
+            if (next[next.length - 1]?.[0].toUpperCase() !== userColor) return;
+            next.pop();
+            setLiveMoves(next);
+        };
+
+        const canUndo =
+            !aiThinking &&
+            moves.some(([color]) => color.toUpperCase() === userColor);
+
+        // Playing White: the AI opens the game.
+        useEffect(() => {
+            if (
+                live &&
+                userColor === "W" &&
+                movesRef.current.length === 0 &&
+                !aiThinkingRef.current
+            ) {
+                requestAIMove([]);
+            }
+            // A reply that arrives after live play stopped is ignored.
+            const generation = liveGenerationRef;
+            return () => {
+                generation.current++;
+            };
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [live, userColor]);
 
         const drawSingleOverlay = (
             canvasContext: CanvasRenderingContext2D,
@@ -732,6 +879,29 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             drawStones(canvasContext);
 
             const analysisIndex = currentMoveIndex ?? 0;
+            // The analysis belongs to the game position, not to a variation.
+            if (variation.length === 0)
+                drawAnalysis(canvasContext, analysisIndex);
+
+            const ghost = ghostRef.current;
+            if (ghost && !live) {
+                drawStone(
+                    canvasContext,
+                    ghost[0],
+                    ghost[1],
+                    toPlayRef.current === "B"
+                        ? "rgba(0, 0, 0, 0.5)"
+                        : "rgba(255, 255, 255, 0.6)",
+                    false
+                );
+            }
+        };
+
+        /** Territory, suggested moves and the previewed line. */
+        const drawAnalysis = (
+            canvasContext: CanvasRenderingContext2D,
+            analysisIndex: number
+        ) => {
             if (showTerritory && overlays.length === 1) {
                 const ownership =
                     overlays[0].analysisData?.[analysisIndex]?.stats?.ownership;
@@ -756,14 +926,39 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                     drawMultiOverlays(canvasContext, overlays);
                 }
 
-                if (hoveredTopMoveIdxRef.current !== null) {
+                const previewIndex =
+                    hoveredTopMoveIdxRef.current ?? previewTopMoveIndex;
+                if (previewIndex !== null && overlays.length === 1) {
+                    drawPreviewRing(canvasContext, previewIndex);
                     drawPredictionGraph(
                         canvasContext,
-                        hoveredTopMoveIdxRef.current,
+                        previewIndex,
                         sideToMoveNow
                     );
                 }
             }
+        };
+
+        /** Rings the previewed top move so it can be found on the board. */
+        const drawPreviewRing = (
+            canvasContext: CanvasRenderingContext2D,
+            topMoveIndex: number
+        ) => {
+            const analysisIndex = currentMoveIndex ?? 0;
+            const entry =
+                overlays[0]?.analysisData?.[analysisIndex]?.top_moves?.[
+                    topMoveIndex
+                ];
+            const pt = entry ? parseGtpBoardPoint(entry.move) : null;
+            if (!pt) return;
+            const [cx, cy] = boardToCanvasCoords(pt[0], pt[1]);
+            canvasContext.save();
+            canvasContext.beginPath();
+            canvasContext.arc(cx, cy, stoneRadius + 1, 0, 2 * Math.PI);
+            canvasContext.lineWidth = 3;
+            canvasContext.strokeStyle = "#1565c0";
+            canvasContext.stroke();
+            canvasContext.restore();
         };
 
         /**
@@ -817,6 +1012,9 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 const [, [row, col]] = lastMove;
                 lastMoveCoords = [row, col];
             }
+            // In a variation the stones are numbered instead.
+            const numbers = variationNumbersRef.current;
+            if (numbers.size > 0) lastMoveCoords = null;
 
             const board = gameRef.current;
             for (let row = 0; row < board.signMap.length; row++) {
@@ -840,6 +1038,16 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                         true,
                         isHighlighted
                     );
+
+                    const number = numbers.get(`${row},${col}`);
+                    if (number !== undefined) {
+                        const [cx, cy] = boardToCanvasCoords(row, col);
+                        canvasContext.font = `bold ${Math.max(9, Math.floor(stoneRadius * 0.68))}px Arial`;
+                        canvasContext.textBaseline = "middle";
+                        canvasContext.textAlign = "center";
+                        canvasContext.fillStyle = color === 1 ? "#fff" : "#111";
+                        canvasContext.fillText(String(number), cx, cy);
+                    }
                 }
             }
         };
@@ -884,7 +1092,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         const handleHover = (event: MouseEvent) => {
             const canvas = canvasRef.current;
             if (!canvas) return;
-            if (toPlayRef.current !== userColor) {
+            if (toPlayRef.current !== userColor || aiThinkingRef.current) {
                 canvas.style.cursor = "default";
                 return;
             }
@@ -920,7 +1128,8 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         };
 
         const handleClick = (event: MouseEvent) => {
-            if (toPlayRef.current !== userColor) return;
+            if (toPlayRef.current !== userColor || aiThinkingRef.current)
+                return;
             const { clientX, clientY } = event;
             const coords = clientToCanvasCoords(clientX, clientY);
             if (coords[0] === null || coords[1] === null) return;
@@ -938,8 +1147,24 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             }
         };
 
+        /** The legal point for the side to move under the pointer, if any. */
+        const legalPointAt = (
+            clientX: number,
+            clientY: number
+        ): [number, number] | null => {
+            const coords = clientToCanvasCoords(clientX, clientY);
+            if (coords[0] === null || coords[1] === null) return null;
+            const [row, col] = canvasToBoardCoords(coords[0], coords[1]);
+            if (row === null || col === null) return null;
+            const check = gameRef.current.analyzeMove(
+                toPlayRef.current === "B" ? 1 : -1,
+                [row, col]
+            );
+            if (check.suicide || check.ko || check.overwrite) return null;
+            return [row, col];
+        };
+
         const handleAnalysisHover = (event: MouseEvent) => {
-            if (!showRecommendedMoves) return;
             const canvas = canvasRef.current;
             if (!canvas) return;
 
@@ -947,21 +1172,54 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             const coords = clientToCanvasCoords(clientX, clientY);
             if (coords[0] === null || coords[1] === null) return;
 
-            const newIdx = getTopMoveAtCoords(coords[0], coords[1]);
-            if (newIdx !== hoveredTopMoveIdxRef.current) {
+            const newIdx =
+                showRecommendedMoves && variation.length === 0
+                    ? getTopMoveAtCoords(coords[0], coords[1])
+                    : null;
+            const point =
+                allowVariations && gameData
+                    ? legalPointAt(clientX, clientY)
+                    : null;
+            // On a suggested move its numbers stay readable: no ghost stone.
+            const ghost = newIdx === null ? point : null;
+            const previous = ghostRef.current;
+            const ghostChanged =
+                ghost?.[0] !== previous?.[0] || ghost?.[1] !== previous?.[1];
+            if (newIdx !== hoveredTopMoveIdxRef.current || ghostChanged) {
                 hoveredTopMoveIdxRef.current = newIdx;
-                const ctx = canvas.getContext("2d");
-                redrawBoardAndStones(ctx);
+                ghostRef.current = ghost;
+                redrawBoardAndStones(canvas.getContext("2d"));
             }
+            const cursor = point ? "pointer" : "default";
+            if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
         };
 
         const handleAnalysisLeave = () => {
-            if (hoveredTopMoveIdxRef.current === null) return;
+            if (hoveredTopMoveIdxRef.current === null && !ghostRef.current)
+                return;
             hoveredTopMoveIdxRef.current = null;
+            ghostRef.current = null;
             const canvas = canvasRef.current;
             if (!canvas) return;
-            const ctx = canvas.getContext("2d");
-            redrawBoardAndStones(ctx);
+            redrawBoardAndStones(canvas.getContext("2d"));
+        };
+
+        /** Review mode: a click tries a move at that point (a variation). */
+        const handleReviewClick = (event: MouseEvent) => {
+            if (!allowVariations) return;
+            const point = legalPointAt(event.clientX, event.clientY);
+            if (!point) return;
+            event.preventDefault();
+            setVariation((prev) => [...prev, [toPlayRef.current, point]]);
+            placeStoneSoundInstance.currentTime = 0;
+            void placeStoneSoundInstance.play().catch(() => {});
+        };
+
+        /** Review mode: right-click takes back a variation move, or steps back. */
+        const handleReviewContextMenu = (event: MouseEvent) => {
+            event.preventDefault();
+            if (variation.length > 0) setVariation((prev) => prev.slice(0, -1));
+            else onMoveChange(-1);
         };
 
         const getAIMove = async (
@@ -993,10 +1251,17 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         };
 
         const handlePassMove = () => {
-            if (toPlayRef.current !== userColor) return;
+            if (toPlayRef.current !== userColor || aiThinkingRef.current)
+                return;
+            const previous = movesRef.current[movesRef.current.length - 1];
             const passMove: GameMove = [userColor, null];
             const nextMoves = [...movesRef.current, passMove];
             setLiveMoves(nextMoves);
+            // Two passes in a row end the game.
+            if (previous && previous[1] === null) {
+                endLiveGame(null, nextMoves);
+                return;
+            }
             requestAIMove(nextMoves);
         };
 
@@ -1004,6 +1269,8 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         clickRef.current = handleClick;
         analysisHoverRef.current = handleAnalysisHover;
         analysisLeaveRef.current = handleAnalysisLeave;
+        reviewClickRef.current = handleReviewClick;
+        reviewContextMenuRef.current = handleReviewContextMenu;
 
         const handlePassMoveRef = useRef(handlePassMove);
         handlePassMoveRef.current = handlePassMove;
@@ -1063,12 +1330,12 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                             variant="body1"
                             fontWeight={600}
                             sx={{
-                                color: "primary.main",
+                                color: "#fff",
                                 textAlign: "center",
                                 width: "100%",
                             }}
                         >
-                            Loading...
+                            {loadingLabel || "Loading..."}
                         </Typography>
                         {loadedValue == null ? (
                             <CircularProgress size={120} />
@@ -1102,12 +1369,22 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                                         variant="body1"
                                         component="div"
                                         fontWeight={600}
-                                        sx={{ color: "primary.main" }}
+                                        sx={{ color: "#fff" }}
                                     >
                                         {loadedValue.toFixed(1)}%
                                     </Typography>
                                 </Box>
                             </Box>
+                        )}
+                        {onCancelLoading && (
+                            <Button
+                                variant="contained"
+                                color="inherit"
+                                onClick={onCancelLoading}
+                                sx={{ color: "#000", bgcolor: "#fff" }}
+                            >
+                                Cancel
+                            </Button>
                         )}
                     </Box>
                 )}
@@ -1152,28 +1429,37 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                         >
                             View a sample
                         </Link>
-                        <Link
-                            component="button"
-                            onClick={onLive}
-                            sx={{
-                                color: "primary.light",
-                                textDecoration: "underline",
-                                display: "flex",
-                                alignItems: "center",
-                                gap: 0.5,
-                                cursor: "pointer",
-                                mt: 2,
-                                "&:hover": {
-                                    color: "primary.dark",
-                                },
-                            }}
+                        <Stack
+                            direction="row"
+                            spacing={1}
+                            alignItems="center"
+                            sx={{ mt: 2 }}
                         >
-                            Play with AI
-                        </Link>
+                            <Typography variant="body2">
+                                Play the AI as
+                            </Typography>
+                            {(["B", "W"] as const).map((color) => (
+                                <Link
+                                    key={color}
+                                    component="button"
+                                    onClick={() => onLive(color)}
+                                    sx={{
+                                        color: "primary.light",
+                                        textDecoration: "underline",
+                                        cursor: "pointer",
+                                        "&:hover": { color: "primary.dark" },
+                                    }}
+                                >
+                                    {color === "B" ? "Black" : "White"}
+                                </Link>
+                            ))}
+                        </Stack>
                     </Box>
                 )}
                 <canvas
                     ref={canvasRef}
+                    role="img"
+                    aria-label={`Go board at move ${currentMoveIndex ?? 0}`}
                     width={canvasSize}
                     height={canvasSize}
                     style={{
@@ -1183,20 +1469,100 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                         maxWidth: `${canvasSize}px`,
                     }}
                 />
-                {passSuggestions.map(({ label, rank, winrate }) => (
-                    <Typography
-                        key={`${label ?? ""}-${rank}`}
-                        variant="caption"
-                        component="p"
-                        sx={{ mt: 0.5, px: 1 }}
+                {live && (
+                    <Stack
+                        direction="row"
+                        alignItems="center"
+                        spacing={1}
+                        sx={{ mt: 0.5, px: 1, minHeight: 36 }}
                     >
-                        {label ? `${label}: ` : ""}
-                        {rank === 1
-                            ? "Top suggestion: pass"
-                            : `Suggestion ${rank}: pass`}
-                        {winrate ? ` (${winrate})` : ""}
-                    </Typography>
-                ))}
+                        {aiThinking && <CircularProgress size={16} />}
+                        <Typography
+                            variant="body2"
+                            role="status"
+                            sx={{ flex: 1 }}
+                        >
+                            You play {userColor === "B" ? "Black" : "White"}
+                            {" · "}
+                            {aiThinking ? "The AI is thinking…" : "Your turn"}
+                        </Typography>
+                        <Button
+                            size="small"
+                            onClick={handleUndo}
+                            disabled={!canUndo}
+                        >
+                            Undo
+                        </Button>
+                        <Button
+                            size="small"
+                            color="error"
+                            onClick={() => setResignOpen(true)}
+                            disabled={moves.length === 0}
+                        >
+                            Resign
+                        </Button>
+                        <ConfirmDialog
+                            open={resignOpen}
+                            title="Resign this game?"
+                            confirmLabel="Resign"
+                            cancelLabel="Keep playing"
+                            onCancel={() => setResignOpen(false)}
+                            onConfirm={() => {
+                                setResignOpen(false);
+                                endLiveGame(
+                                    userColor === "B" ? "w" : "b",
+                                    movesRef.current
+                                );
+                            }}
+                        >
+                            The game ends and you can review and analyze it.
+                        </ConfirmDialog>
+                    </Stack>
+                )}
+                {!live && variation.length > 0 && (
+                    <Stack
+                        direction="row"
+                        alignItems="center"
+                        spacing={1}
+                        sx={{ mt: 0.5, px: 1, minHeight: 36 }}
+                    >
+                        <Typography
+                            variant="body2"
+                            role="status"
+                            sx={{ flex: 1 }}
+                        >
+                            Trying a variation ({variation.length}{" "}
+                            {variation.length === 1 ? "move" : "moves"}). The
+                            game itself is unchanged.
+                        </Typography>
+                        <Button
+                            size="small"
+                            onClick={() =>
+                                setVariation((prev) => prev.slice(0, -1))
+                            }
+                        >
+                            Undo
+                        </Button>
+                        <Button size="small" onClick={() => setVariation([])}>
+                            Back to the game
+                        </Button>
+                    </Stack>
+                )}
+                {variation.length === 0 &&
+                    passSuggestions.map(({ label, rank, winrate }) => (
+                        <Typography
+                            key={`${label ?? ""}-${rank}`}
+                            variant="caption"
+                            component="p"
+                            sx={{ mt: 0.5, px: 1 }}
+                        >
+                            {label ? `${label}: ` : ""}
+                            {rank === 1
+                                ? "Top suggestion: pass"
+                                : `Suggestion ${rank}: pass`}
+                            {winrate ? ` (${winrate})` : ""}
+                        </Typography>
+                    ))}
             </Box>
         );
     }

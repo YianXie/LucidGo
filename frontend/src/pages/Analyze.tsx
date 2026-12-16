@@ -2,6 +2,7 @@ import api, { postWithRateLimitRetry } from "@/api";
 import ComparisonReadyIndicator from "@/components/board/ComparisonReadyIndicator";
 import Game from "@/components/board/Game";
 import { type GameBoardHandle } from "@/components/board/GameBoard";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
 import {
     BOARD_SIZE,
@@ -13,6 +14,7 @@ import {
 } from "@/constants";
 import { ANIMATION_MS } from "@/constants";
 import { useSettings } from "@/contexts/SettingsContext";
+import useMoveKeys from "@/hooks/useMoveKeys";
 import usePageTitle from "@/hooks/usePageTitle";
 import {
     type AnalysisConfig,
@@ -29,6 +31,7 @@ import {
     withAnalysisAt,
 } from "@/utils/analysis";
 import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
+import { analyzeAllMessage, analyzeAllPositions } from "@/utils/analyzeAll";
 import { defaultBoard } from "@/utils/board";
 import {
     buildAnalysisRequest,
@@ -37,6 +40,7 @@ import {
 import { MAX_COMPARE_LANES } from "@/utils/compareColors";
 import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
+import { movesToSgf } from "@/utils/sgf";
 import CheckIcon from "@mui/icons-material/Check";
 import HistoryIcon from "@mui/icons-material/History";
 import Box from "@mui/material/Box";
@@ -54,6 +58,16 @@ import Typography from "@mui/material/Typography";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
+
+/** A saved game's name when the board was never renamed: its players. */
+const defaultGameName = (game: GameState, gameIndex: number): string => {
+    const players = game.gameData?.players;
+    const known = (name: string | undefined) =>
+        name && name !== "Unknown" ? name : null;
+    const black = known(players?.black);
+    const white = known(players?.white);
+    return black && white ? `${black} vs ${white}` : `Board ${gameIndex + 1}`;
+};
 
 const Demo = () => {
     usePageTitle("Analyze");
@@ -93,15 +107,35 @@ const Demo = () => {
         owner: string;
     } | null>(null);
 
+    // The board the keyboard shortcuts act on: the last one clicked or focused.
+    const [activeBoardId, setActiveBoardId] = useState<string | null>(null);
+    // One AbortController per board with an Analyze All Moves run in flight.
+    const analyzeAllControllers = useRef<Record<string, AbortController>>({});
+    // An action waiting for the user's confirmation.
+    const [confirmation, setConfirmation] = useState<{
+        kind: "unsave" | "delete";
+        boardId: string;
+    } | null>(null);
+    // Kept apart from `confirmation` so the dialog's text stays put while
+    // it fades out.
+    const [confirmationOpen, setConfirmationOpen] = useState(false);
+    const askConfirmation = (kind: "unsave" | "delete", boardId: string) => {
+        setConfirmation({ kind, boardId });
+        setConfirmationOpen(true);
+    };
+
     const handleBoardPassMove = useCallback((boardIndex: number) => {
         gameBoardRefs.current[boardIndex]?.handlePassMove();
     }, []);
 
     useEffect(() => {
+        const controllers = analyzeAllControllers.current;
         return () => {
             if (animationTimerRef.current) {
                 clearTimeout(animationTimerRef.current);
             }
+            // Leaving the page stops any analysis still running.
+            Object.values(controllers).forEach((c) => c.abort());
         };
     }, []);
 
@@ -222,11 +256,31 @@ const Demo = () => {
         );
     };
 
+    /**
+     * The config to analyze with: what the settings panel shows. Unsaved
+     * edits are applied first, so a run never silently uses older settings.
+     */
+    const applyDraftConfig = (gameIndex: number): AnalysisConfig => {
+        const game = games[gameIndex];
+        if (
+            JSON.stringify(game.analysisConfig) ===
+            JSON.stringify(game.draftAnalysisConfig)
+        ) {
+            return game.analysisConfig;
+        }
+        const next = sanitizeAnalysisConfig(game.draftAnalysisConfig);
+        updateGame(gameIndex, {
+            analysisConfig: next,
+            draftAnalysisConfig: structuredClone(next),
+        });
+        return next;
+    };
+
     const saveGame = async (gameIndex: number, sgfData: string) => {
         const game = games[gameIndex];
         try {
             const { data } = await api.post<{ id: string }>(GAMES_URL, {
-                name: game.name || `Board ${gameIndex + 1}`,
+                name: game.name || defaultGameName(game, gameIndex),
                 source: game.source,
                 game_data: game.gameData,
                 sgf_data: sgfData,
@@ -247,7 +301,8 @@ const Demo = () => {
         // Pass freshly computed results explicitly: `games` here is the render
         // snapshot, so reading analysisData from it right after updateGame()
         // returns the previous (often empty) results.
-        results?: (AnalysisResult | null)[]
+        results?: (AnalysisResult | null)[],
+        analysisConfig?: AnalysisConfig
     ): Promise<HistoryAnalysisSession | null> => {
         const game = games[gameIndex];
         if (!game.gameID && !savedGameID) {
@@ -259,7 +314,7 @@ const Demo = () => {
             const { data } = await api.post<HistoryAnalysisSession>(
                 `${GAMES_URL}${game.gameID ?? savedGameID}/analyses/`,
                 {
-                    analysis_config: game.analysisConfig,
+                    analysis_config: analysisConfig ?? game.analysisConfig,
                     results: results ?? game.analysisData ?? [],
                 }
             );
@@ -297,156 +352,178 @@ const Demo = () => {
         }
     };
 
-    const analyzeMove = useCallback(
-        async (gameIndex: number, moveIndex: number) => {
-            const gameData = games[gameIndex].gameData;
-            const analysisConfig = games[gameIndex].analysisConfig;
-            if (!gameData || !analysisConfig) return null;
+    /** Analyze one position. Throws on failure; the caller reports it. */
+    const requestAnalysis = async (
+        gameData: GameData,
+        analysisConfig: AnalysisConfig,
+        moveIndex: number,
+        signal?: AbortSignal
+    ): Promise<AnalysisResult> => {
+        const pastMoves = toGtpMoves(
+            gameData.moves,
+            moveIndex,
+            gameData.setup_stones
+        );
+        const toPlay = sideToMove(
+            gameData.moves,
+            moveIndex,
+            gameData.setup_stones
+        );
+        const request = buildAnalysisRequest(analysisConfig, pastMoves, toPlay);
+        const { data } = await postWithRateLimitRetry<AnalysisResult>(
+            POST_ANALYSIS_URL,
+            request,
+            signal
+        );
+        return data;
+    };
 
-            const pastMoves = toGtpMoves(
-                gameData.moves,
-                moveIndex,
-                gameData.setup_stones
+    const onGenerateWinrate = async (gameIndex: number) => {
+        const gameData = games[gameIndex].gameData;
+        if (!gameData) return;
+        const config = applyDraftConfig(gameIndex);
+
+        updateGame(gameIndex, {
+            loading: true,
+            loadedValue: null,
+            loadingLabel: "Generating the win rate graph…",
+        });
+
+        const pastMoves = toGtpMoves(
+            gameData.moves,
+            gameData.moves.length,
+            gameData.setup_stones
+        );
+
+        const request = buildWinrateRequest(pastMoves, config);
+        try {
+            const { data } = await postWithRateLimitRetry<WinrateResult>(
+                POST_WINRATE_URL,
+                request
             );
-            const toPlay = sideToMove(
-                gameData.moves,
-                moveIndex,
-                gameData.setup_stones
+            updateGame(gameIndex, {
+                winrate: winrateByPosition(
+                    data.winrate,
+                    gameData.moves,
+                    gameData.setup_stones
+                ),
+            });
+        } catch (error) {
+            toast.error(
+                `Couldn't generate the win rate for board ${gameIndex + 1}: ${getErrorMessage(error)}`
             );
+            console.error(`Error analyzing board ${gameIndex + 1}:`, error);
+        } finally {
+            updateGame(gameIndex, { loading: false, loadingLabel: null });
+        }
+    };
 
-            const request = buildAnalysisRequest(
-                analysisConfig,
-                pastMoves,
-                toPlay
+    const onAnalyzeCurrentMove = async (gameIndex: number) => {
+        const gameData = games[gameIndex].gameData;
+        const currentMove = games[gameIndex].currentMoveIndex;
+        if (!gameData || currentMove === null) return;
+        const config = applyDraftConfig(gameIndex);
+
+        updateGame(gameIndex, {
+            loading: true,
+            loadedValue: null,
+            loadingLabel: `Analyzing move ${currentMove}…`,
+        });
+
+        let result: AnalysisResult | null = null;
+        try {
+            result = await requestAnalysis(gameData, config, currentMove);
+        } catch (error) {
+            toast.error(
+                `Couldn't analyze move ${currentMove} on board ${gameIndex + 1}: ${getErrorMessage(error)}`
             );
-            try {
-                const { data } = await postWithRateLimitRetry<AnalysisResult>(
-                    POST_ANALYSIS_URL,
-                    request
-                );
-                console.log(data);
-                return data;
-            } catch (error) {
-                toast.error(
-                    `Error analyzing move ${moveIndex + 1} in board ${gameIndex + 1}: ${getErrorMessage(error)}`
-                );
-                console.error(
-                    `Error analyzing move ${moveIndex + 1} in board ${gameIndex + 1}:`,
-                    error
-                );
-            }
-            return null;
-        },
-        [games]
-    );
+            console.error(`Error analyzing move ${currentMove}:`, error);
+        }
+        const numMoves = gameData.moves.length;
+        setGames((prev) =>
+            prev.map((board, i) =>
+                i === gameIndex
+                    ? {
+                          ...board,
+                          // A failed request keeps the result already there.
+                          analysisData: result
+                              ? withAnalysisAt(
+                                    board.analysisData,
+                                    numMoves,
+                                    currentMove,
+                                    result
+                                )
+                              : board.analysisData,
+                          loading: false,
+                          loadingLabel: null,
+                      }
+                    : board
+            )
+        );
+    };
 
-    const onGenerateWinrate = useCallback(
-        async (gameIndex: number) => {
-            const gameData = games[gameIndex].gameData;
-            const config = games[gameIndex].analysisConfig;
-            if (!gameData || !config) return;
+    const onAnalyzeAllMoves = async (gameIndex: number) => {
+        const game = games[gameIndex];
+        const gameData = game.gameData;
+        if (!gameData) return;
+        const config = applyDraftConfig(gameIndex);
+        const numMoves = gameData.moves.length;
 
-            updateGame(gameIndex, { loading: true, loadedValue: null });
-
-            const pastMoves = toGtpMoves(
-                gameData.moves,
-                gameData.moves.length,
-                gameData.setup_stones
-            );
-
-            const request = buildWinrateRequest(pastMoves, config);
-            try {
-                const { data } = await postWithRateLimitRetry<WinrateResult>(
-                    POST_WINRATE_URL,
-                    request
-                );
-                updateGame(gameIndex, {
-                    winrate: winrateByPosition(
-                        data.winrate,
-                        gameData.moves,
-                        gameData.setup_stones
-                    ),
-                });
-            } catch (error) {
-                toast.error(
-                    `Error generating the winrate for board ${gameIndex + 1}: ${getErrorMessage(error)}`
-                );
-                console.error(`Error analyzing board ${gameIndex + 1}:`, error);
-            } finally {
-                updateGame(gameIndex, { loading: false });
-            }
-        },
-        [games]
-    );
-
-    const onAnalyzeCurrentMove = useCallback(
-        async (gameIndex: number) => {
-            const gameData = games[gameIndex].gameData;
-            const analysisConfig = games[gameIndex].analysisConfig;
-            const currentMove = games[gameIndex].currentMoveIndex;
-            if (!gameData || !analysisConfig || currentMove === null) return;
-
-            updateGame(gameIndex, { loading: true, loadedValue: null });
-
-            const result = await analyzeMove(gameIndex, currentMove);
-            const numMoves = gameData.moves.length;
+        const controller = new AbortController();
+        analyzeAllControllers.current[game.boardId] = controller;
+        // Boards can be added or removed during a run, so update by id.
+        const updateBoard = (updates: Partial<GameState>) =>
             setGames((prev) =>
-                prev.map((board, i) =>
-                    i === gameIndex
-                        ? {
-                              ...board,
-                              analysisData: withAnalysisAt(
-                                  board.analysisData,
-                                  numMoves,
-                                  currentMove,
-                                  result
-                              ),
-                              loading: false,
-                          }
+                prev.map((board) =>
+                    board.boardId === game.boardId
+                        ? { ...board, ...updates }
                         : board
                 )
             );
-        },
-        [games, analyzeMove]
-    );
 
-    const onAnalyzeAllMoves = useCallback(
-        async (gameIndex: number) => {
-            const gameData = games[gameIndex].gameData;
-            const analysisConfig = games[gameIndex].analysisConfig;
-            if (!gameData || !analysisConfig) return;
+        updateBoard({ loading: true, loadedValue: 0 });
+        const outcome = await analyzeAllPositions({
+            numMoves,
+            existing: game.analysisData,
+            signal: controller.signal,
+            analyze: (position) =>
+                requestAnalysis(gameData, config, position, controller.signal),
+            onProgress: (position) =>
+                updateBoard({
+                    loadedValue: (100 / (numMoves + 1)) * position,
+                    loadingLabel: `Analyzing move ${position} of ${numMoves}`,
+                }),
+        });
+        delete analyzeAllControllers.current[game.boardId];
 
-            updateGame(gameIndex, { loading: true, loadedValue: null });
+        updateBoard({
+            loadedValue: null,
+            loadingLabel: null,
+            analysisData: outcome.results,
+            winrate: winrateFromResults(outcome.results),
+            loading: false,
+        });
 
-            const denom = Math.max(gameData.moves.length, 1);
-            // Keep a null slot for failed positions so index i stays "after
-            // move i"; compacting would shift every later result.
-            const analysisResults: (AnalysisResult | null)[] = [];
-            for (let i = 0; i <= gameData.moves.length; i++) {
-                analysisResults.push(await analyzeMove(gameIndex, i));
-                updateGame(gameIndex, {
-                    loadedValue: (100 / denom) * i,
-                });
+        const message = analyzeAllMessage(outcome, numMoves);
+        if (message) toast[message.level](message.text);
+
+        const fullyAnalyzed = outcome.status === "done" && outcome.failed === 0;
+        if (fullyAnalyzed) {
+            if (game.gameID) {
+                await saveAnalysisSession(
+                    gameIndex,
+                    "",
+                    outcome.results,
+                    config
+                );
+            } else if (autoSaveEnabled) {
+                await onSaveGame(gameIndex, true, outcome.results, config);
             }
-            updateGame(gameIndex, {
-                loadedValue: null,
-                analysisData: analysisResults,
-                winrate: winrateFromResults(analysisResults),
-                loading: false,
-            });
+        }
+    };
 
-            const fullyAnalyzed = analysisResults.every((r) => r !== null);
-            if (fullyAnalyzed) {
-                if (games[gameIndex].gameID) {
-                    await saveAnalysisSession(gameIndex, "", analysisResults);
-                } else if (autoSaveEnabled) {
-                    await onSaveGame(gameIndex, true, analysisResults);
-                }
-            }
-        },
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [analyzeMove, games, autoSaveEnabled]
-    );
+    const cancelAnalyzeAll = (boardId: string) =>
+        analyzeAllControllers.current[boardId]?.abort();
 
     const onResetAnalysisSettings = (gameIndex: number) => {
         updateGame(gameIndex, {
@@ -491,18 +568,28 @@ const Demo = () => {
     const onSaveGame = async (
         gameIndex: number,
         forceSaveAnalysisSession: boolean = false,
-        results?: (AnalysisResult | null)[]
+        results?: (AnalysisResult | null)[],
+        analysisConfig?: AnalysisConfig
     ) => {
         const game = games[gameIndex];
         if (!game || !game.gameData) return null;
 
-        const savedGameID = await saveGame(gameIndex, game.sgfContent);
+        // A game played against the AI has no SGF file: write one.
+        const savedGameID = await saveGame(
+            gameIndex,
+            game.sgfContent || movesToSgf(game.gameData)
+        );
         if (!savedGameID) {
             toast.error("Failed to save game");
             return null;
         }
         if (forceSaveAnalysisSession)
-            await saveAnalysisSession(gameIndex, savedGameID, results);
+            await saveAnalysisSession(
+                gameIndex,
+                savedGameID,
+                results,
+                analysisConfig
+            );
 
         toast.success("Game saved");
         return savedGameID;
@@ -520,10 +607,10 @@ const Demo = () => {
                 setAnalysisSessions([]);
                 setSelectedAnalysisSession(null);
             }
-            toast.success("Game unsaved");
+            toast.success("Removed from saved games");
         } catch (error) {
             console.error("Failed to unsave game:", error);
-            toast.error("Failed to unsave game");
+            toast.error("Couldn't remove the saved game");
         }
     };
 
@@ -613,6 +700,34 @@ const Demo = () => {
             setCreatingGameIndex(null);
         }, ANIMATION_MS);
     };
+
+    // Keyboard shortcuts act on the active board (the only one, if alone).
+    const activeBoardIndex = Math.max(
+        0,
+        games.findIndex((game) => game.boardId === activeBoardId)
+    );
+    const activeBoard = games[activeBoardIndex];
+    useMoveKeys(
+        activeBoard?.gameData && !activeBoard.live && !activeBoard.loading
+            ? (amount) =>
+                  updateGame(activeBoardIndex, {
+                      currentMoveIndex: Math.max(
+                          0,
+                          Math.min(
+                              (activeBoard.currentMoveIndex ?? 0) + amount,
+                              activeBoard.gameData?.moves.length ?? 0
+                          )
+                      ),
+                  })
+            : null
+    );
+
+    const confirmationIndex = confirmation
+        ? games.findIndex((game) => game.boardId === confirmation.boardId)
+        : -1;
+    const confirmationBoard = games[confirmationIndex];
+    const boardLabel = (index: number) =>
+        games[index]?.name || `Board ${index + 1}`;
 
     // Fall back to the first board if the settings target was just removed.
     const settingsBoard = games[currentSettingsIndex] ?? games[0];
@@ -722,8 +837,23 @@ const Demo = () => {
                             setCurrentSettingsIndex={setCurrentSettingsIndex}
                             setSettingsDrawerOpen={setSettingsDrawerOpen}
                             onSaveGame={() => onSaveGame(gameIndex)}
-                            onUnsaveGame={() => onUnsaveGame(gameIndex)}
-                            onDeleteBoard={() => requestDeleteBoard(gameIndex)}
+                            // Both throw work away, so ask first (an empty
+                            // board is deleted straight away).
+                            onUnsaveGame={() =>
+                                askConfirmation("unsave", game.boardId)
+                            }
+                            onDeleteBoard={() =>
+                                game.gameData
+                                    ? askConfirmation("delete", game.boardId)
+                                    : requestDeleteBoard(gameIndex)
+                            }
+                            active={gameIndex === activeBoardIndex}
+                            onActivate={() => setActiveBoardId(game.boardId)}
+                            onCancelLoading={
+                                game.loadedValue !== null
+                                    ? () => cancelAnalyzeAll(game.boardId)
+                                    : undefined
+                            }
                             onSaveAnalysisSettings={() =>
                                 onSaveAnalysisSettings(gameIndex)
                             }
@@ -943,7 +1073,6 @@ const Demo = () => {
                                             currentSettingsIndex
                                         )
                                     }
-                                    disabled={settingsBoard.gameData === null}
                                     fullWidth
                                     sx={{
                                         "&:hover": {
@@ -964,7 +1093,6 @@ const Demo = () => {
                                             currentSettingsIndex
                                         )
                                     }
-                                    disabled={settingsBoard.gameData === null}
                                     fullWidth
                                 >
                                     Save
@@ -1001,6 +1129,34 @@ const Demo = () => {
                 </Box>
             </SwipeableDrawer>
 
+            <ConfirmDialog
+                open={confirmationOpen && confirmationBoard !== undefined}
+                title={
+                    confirmation?.kind === "unsave"
+                        ? `Remove “${boardLabel(confirmationIndex)}” from saved games?`
+                        : `Delete “${boardLabel(confirmationIndex)}”?`
+                }
+                confirmLabel={
+                    confirmation?.kind === "unsave" ? "Remove" : "Delete board"
+                }
+                onCancel={() => setConfirmationOpen(false)}
+                onConfirm={() => {
+                    if (confirmation?.kind === "unsave") {
+                        void onUnsaveGame(confirmationIndex);
+                    } else {
+                        cancelAnalyzeAll(confirmation?.boardId ?? "");
+                        requestDeleteBoard(confirmationIndex);
+                    }
+                    setConfirmationOpen(false);
+                }}
+            >
+                {confirmation?.kind === "unsave"
+                    ? "The saved game and all of its saved analyses are deleted. The board stays open here."
+                    : confirmationBoard?.gameID
+                      ? "The board closes. The game stays in your saved games."
+                      : "The board closes and its analysis is lost, because this game is not saved."}
+            </ConfirmDialog>
+
             {/* The comparison-ready indicator */}
             {selectedGameIndex.length > 0 && (
                 <Slide appear={true} in={true} direction="up">
@@ -1008,7 +1164,7 @@ const Demo = () => {
                         games={games
                             .map((game, index) => {
                                 if (selectedGameIndex.includes(index))
-                                    return game.name ?? `Board ${index}`;
+                                    return boardLabel(index);
                                 return null;
                             })
                             .filter((game) => game !== null)}

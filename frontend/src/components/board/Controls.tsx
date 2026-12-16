@@ -26,7 +26,7 @@ import ControlMoveButton from "./ControlMoveButton";
 const FAST_FORWARD_AMOUNT = 5;
 
 const Controls = ({
-    maxMove,
+    maxMove: maxMoveProp,
     live,
     currentMoveIndex,
     onMoveChange,
@@ -35,7 +35,8 @@ const Controls = ({
     onAiViewChange,
     sx: sxOverride,
 }: {
-    maxMove: number;
+    /** Number of moves in the game; undefined before a game is loaded. */
+    maxMove: number | undefined;
     live: boolean;
     currentMoveIndex: number | null;
     onMoveChange: (amount: number) => void;
@@ -45,6 +46,7 @@ const Controls = ({
     sx?: SxProps<Theme>;
 }) => {
     const moveIndex = currentMoveIndex ?? 0;
+    const maxMove = maxMoveProp ?? 0;
     const [aiToolsAnchor, setAiToolsAnchor] = useState<HTMLElement | null>(
         null
     );
@@ -172,6 +174,7 @@ const Controls = ({
                     amount={-maxMove}
                     icon={<SkipPreviousIcon />}
                     label="Move to the beginning"
+                    shortcut="Home"
                     onMoveChange={onMoveChange}
                     disabled={moveIndex <= 0 || live}
                 />
@@ -179,6 +182,7 @@ const Controls = ({
                     amount={-FAST_FORWARD_AMOUNT}
                     icon={<FastRewindIcon />}
                     label={`Rewind ${FAST_FORWARD_AMOUNT} moves`}
+                    shortcut="Shift+←"
                     onMoveChange={onMoveChange}
                     disabled={moveIndex <= 0 || live}
                 />
@@ -186,6 +190,7 @@ const Controls = ({
                     amount={-1}
                     icon={<ArrowBackIosIcon />}
                     label="Move backward 1 move"
+                    shortcut="←"
                     onMoveChange={onMoveChange}
                     disabled={moveIndex <= 0 || live}
                 />
@@ -193,13 +198,23 @@ const Controls = ({
 
             <Typography
                 variant="body2"
+                aria-label={`Move ${moveIndex} of ${maxMove}`}
                 sx={{
-                    minWidth: 40,
+                    minWidth: 64,
                     textAlign: "center",
                     fontWeight: 500,
+                    whiteSpace: "nowrap",
                 }}
             >
                 {moveIndex}
+                <Typography
+                    component="span"
+                    variant="body2"
+                    color="text.secondary"
+                >
+                    {" "}
+                    / {maxMove}
+                </Typography>
             </Typography>
 
             <Stack direction="row" spacing={0.5} sx={{ mr: "auto" }}>
@@ -207,6 +222,7 @@ const Controls = ({
                     amount={1}
                     icon={<ArrowForwardIosIcon fontSize="small" />}
                     label="Move forward 1 move"
+                    shortcut="→"
                     onMoveChange={onMoveChange}
                     disabled={moveIndex >= maxMove || live}
                 />
@@ -214,6 +230,7 @@ const Controls = ({
                     amount={FAST_FORWARD_AMOUNT}
                     icon={<FastForwardIcon />}
                     label={`Fast forward ${FAST_FORWARD_AMOUNT} moves`}
+                    shortcut="Shift+→"
                     onMoveChange={onMoveChange}
                     disabled={moveIndex >= maxMove || live}
                 />
@@ -221,6 +238,7 @@ const Controls = ({
                     amount={maxMove}
                     icon={<SkipNextIcon />}
                     label="Move to the end"
+                    shortcut="End"
                     onMoveChange={onMoveChange}
                     disabled={moveIndex >= maxMove || live}
                 />
