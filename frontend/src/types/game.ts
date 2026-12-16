@@ -69,6 +69,10 @@ export interface GameState {
     source: GameSource;
     live: boolean;
     loadedValue: number | null;
+    /** What the loading overlay says (e.g. "Analyzing move 12 of 200"). */
+    loadingLabel?: string | null;
+    /** The colour the user plays against the AI on a live board. */
+    userColor?: "B" | "W";
     analysisConfig: AnalysisConfig;
     draftAnalysisConfig: AnalysisConfig;
     aiView: AiViewSettings;

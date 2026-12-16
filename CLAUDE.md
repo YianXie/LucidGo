@@ -84,7 +84,7 @@ Two Django apps under `backend/`:
 | POST        | `/api/analyze/`                   | Proxy analysis to LucidTree                  |
 | POST        | `/api/winrate/`                   | Proxy winrate computation to LucidTree       |
 | GET/POST    | `/api/games/`                     | List / create `Game` objects                 |
-| GET/DELETE  | `/api/games/<uuid>/`              | Retrieve or delete a `Game`                  |
+| GET/PATCH/DELETE | `/api/games/<uuid>/`         | Retrieve, rename (`{"name": ...}`) or delete a `Game` |
 | POST        | `/api/games/<uuid>/analyses/`     | Create or overwrite an `AnalysisSession`     |
 | GET/DELETE  | `/api/games/<uuid>/analyses/<uuid>/` | Retrieve or delete an `AnalysisSession`   |
 
@@ -95,7 +95,7 @@ Two Django apps under `backend/`:
 - `/self-play/` — AI vs AI viewer: each side picks its own algorithm and model; `useSelfPlay` requests one move at a time (`buildSelfPlayMoveRequest`, shared rules/komi), with start/pause/step, a delay between moves and a move limit (LucidTree rarely passes)
 - `/compare?gameIDs=id1,id2,...` — Side-by-side multi-lane overlay board for 2–5 games
 - `/settings/` and `/settings/:id/` — General settings and the default analysis config
-- `/games/` — Saved games list (`SavedGames.tsx`); `/profile/` redirects here
+- `/games/` — Saved games list (`SavedGames.tsx`): search, sort, rename, download SGF, delete; `/profile/` redirects here
 - `/docs/:id/` — MDX-rendered documentation
 
 ### State Architecture
@@ -107,6 +107,17 @@ Two Django apps under `backend/`:
 - **`UserSettings` model** — Persists `analysis_config` and `general_settings` (e.g. `auto_save_games`) JSON on the backend; there is one row.
 - **`Game` model** — UUID PK; stores parsed SGF data plus raw `sgf_data`.
 - **`AnalysisSession` model** — UUID PK linked to `Game`; stores `analysis_config` and per-move results JSON.
+
+### Board Interaction
+
+- **Keyboard.** `useMoveKeys` (Analyze, Compare, Self-play): ←/→ one move, Shift+←/→ five, Home/End. On Analyze it acts on the active board (the last one clicked or focused, outlined when there are several). It ignores keys typed in inputs, sliders, menus and dialogs.
+- **Variations.** In review mode a click on the board tries a move there. The variation is local state in `GameBoard` (numbered stones, analysis overlays hidden), never part of `gameData`, and ends when the position changes, on Esc or "Back to the game". Right-click takes back a variation move, else steps back one move. `allowVariations={false}` turns it off.
+- **Analyze buttons use the panel's settings.** `applyDraftConfig` (Analyze, Compare) saves the draft config before a run, so unsaved edits are never ignored. Live play also uses the draft.
+- **Analyze All Moves.** `utils/analyzeAll.ts` runs the positions one by one with an `AbortController` (Cancel on the board's loading overlay), stops after 3 failures in a row, and reports once with a single toast. Unreached or failed positions keep their previous result. A session is saved only after a complete run.
+- **Top moves.** `TopMovesTable` lists the current position's `top_moves` (win rate, score, visits, policy). Hovering, focusing or clicking a row sets `GameBoard`'s `previewTopMoveIndex`, which rings the move and draws its prediction graph, the same as hovering the move on the board.
+- **Play with AI.** The user picks a colour (`GameState.userColor`); `GameBoard` handles AI replies, undo, resign and two passes. `onLiveGameEnd` turns the board into an ordinary review board (`live: false`, `source: "live"`, SGF from `utils/sgf.ts`), so it can be navigated, analyzed and saved.
+- **Win-rate chart.** `WinRate` plots Black's win rate on a fixed 0–100 axis, shaded against the 50% line.
+- **Confirmations.** Unsave and Delete board (when a game is loaded) go through `ConfirmDialog`.
 
 ### Compare Page Lane Model
 

@@ -11,6 +11,7 @@ import {
 import { ANALYSIS_RIGHT_PANEL_WIDTH } from "@/constants";
 import { useSettings } from "@/contexts/SettingsContext";
 import useAvailableModels from "@/hooks/useAvailableModels";
+import useMoveKeys from "@/hooks/useMoveKeys";
 import usePageTitle from "@/hooks/usePageTitle";
 import useSelfPlay from "@/hooks/useSelfPlay";
 import type { AnalysisConfig, GameData } from "@/types/game";
@@ -91,6 +92,10 @@ const SelfPlay = () => {
         const clamped = Math.max(0, Math.min(index, moves.length));
         setViewIndex(clamped >= moves.length ? null : clamped);
     };
+
+    useMoveKeys(
+        moves.length > 0 ? (amount) => showMove(shownMove + amount) : null
+    );
 
     // Click a stone onto the board for each new move while following it.
     const lastSoundedRef = useRef(0);
@@ -351,6 +356,8 @@ const SelfPlay = () => {
                     onLive={noop}
                     onFileChange={noop}
                     showRecommendedMoves={false}
+                    // Trying moves would fight the game still being played.
+                    allowVariations={status !== "running"}
                 />
             </Box>
 
@@ -383,6 +390,7 @@ const SelfPlay = () => {
                         data={winrate}
                         setMove={showMove}
                         currentMove={shownMove}
+                        emptyText="The win rate graph appears once the game starts"
                     />
                     <Typography
                         variant="caption"

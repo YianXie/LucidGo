@@ -26,5 +26,9 @@ export function getErrorMessage(err: unknown): string {
     if (error.response?.data) {
         return formatErrorPayload(error.response.data);
     }
+    // No reply at all: the backend (or the network) is down.
+    if (error.request && !error.response) {
+        return "Couldn't reach the LucidGo server. Is it still running?";
+    }
     return "An unexpected error occurred.";
 }

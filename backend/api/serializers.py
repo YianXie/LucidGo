@@ -14,6 +14,14 @@ class GameCreateSerializer(serializers.ModelSerializer):  # type: ignore
         ]
 
 
+class GameRenameSerializer(serializers.ModelSerializer):  # type: ignore
+    name = serializers.CharField(max_length=255, allow_blank=True, trim_whitespace=True)
+
+    class Meta:
+        model = Game
+        fields = ["name"]
+
+
 class AnalysisSessionCreateSerializer(serializers.ModelSerializer):  # type: ignore
     class Meta:
         model = AnalysisSession

@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import { alpha } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
 import {
     type ActiveElement,
     CategoryScale,
@@ -8,13 +8,12 @@ import {
     type ChartData,
     type ChartEvent,
     Chart as ChartJS,
-    Legend,
+    Filler,
     LineElement,
     LinearScale,
     PointElement,
-    type ScriptableLineSegmentContext,
-    Title,
     Tooltip,
+    type TooltipItem,
 } from "chart.js";
 import { getRelativePosition } from "chart.js/helpers";
 import { useMemo, useRef, useState } from "react";
@@ -25,63 +24,72 @@ ChartJS.register(
     LinearScale,
     PointElement,
     LineElement,
-    Title,
-    Tooltip,
-    Legend
+    Filler,
+    Tooltip
 );
 
+type WinratePoint = { black: number; white: number };
+
+// The plot area is a mid grey in both themes, so Black's and White's
+// shading both stand out against it.
+const PLOT_BACKGROUND = "#9e9e9e";
+const BLACK_AREA = "rgba(17, 17, 17, 0.88)";
+const WHITE_AREA = "rgba(250, 250, 250, 0.92)";
+
+/**
+ * Black's win rate over the game, on a fixed 0–100% axis. The area between
+ * the line and 50% is shaded black where Black leads and white where White
+ * does, so a lead changing hands crosses the middle line.
+ */
 const WinRate = ({
     data,
     setMove,
     currentMove,
     scoreLead,
+    emptyText = "Run AI analysis to see the win rate graph",
 }: {
     /** One entry per position; null where that position was not analyzed. */
-    data: ({ black: number; white: number } | null)[] | null | undefined;
+    data: (WinratePoint | null)[] | null | undefined;
     setMove: (n: number) => void;
     currentMove: number;
     /** KataGo's score lead at the current move (positive = Black ahead). */
     scoreLead?: number | null;
+    /** Shown instead of the chart while there is no data. */
+    emptyText?: string;
 }) => {
+    const theme = useTheme();
     const [hoverX, setHoverX] = useState<number | null>(null);
     const chartRef = useRef<Chart<"line"> | null>(null);
-    const leadersRef = useRef<("black" | "white")[]>([]);
 
     const dataLength = data?.length ?? 0;
     // Read inside the memoized plugin, which would otherwise keep the
     // length from the first render (0) and never draw the move line.
     const dataLengthRef = useRef(dataLength);
     dataLengthRef.current = dataLength;
+    const dataRef = useRef(data);
+    dataRef.current = data;
 
-    const linePalette = useMemo(() => {
-        const black = "#000000";
-        const white = "#ffffff";
-        return { black, white };
-    }, []);
-
-    // Derive which player leads at each move; sync to ref for use in stable plugin closures
-    const leaders = useMemo(() => {
-        const result = data
-            ? data.map((rate) =>
-                  !rate || rate.black >= rate.white
-                      ? ("black" as const)
-                      : ("white" as const)
-              )
-            : [];
-        leadersRef.current = result;
-        return result;
-    }, [data]);
+    const textColor = theme.palette.text.secondary;
 
     const options = useMemo(
         () => ({
             responsive: true,
             maintainAspectRatio: false,
             animation: false as const,
+            interaction: { mode: "index" as const, intersect: false },
             plugins: {
                 legend: { display: false },
-                title: {
-                    display: true,
-                    text: "Win Rate",
+                tooltip: {
+                    displayColors: false,
+                    callbacks: {
+                        title: (items: TooltipItem<"line">[]) =>
+                            `Move ${items[0]?.dataIndex ?? 0}`,
+                        label: (item: TooltipItem<"line">) => {
+                            const point = dataRef.current?.[item.dataIndex];
+                            if (!point) return "Not analyzed";
+                            return `Black ${point.black.toFixed(1)}% · White ${point.white.toFixed(1)}%`;
+                        },
+                    },
                 },
                 verticalLine: {
                     hoverX: hoverX,
@@ -90,24 +98,25 @@ const WinRate = ({
             },
             scales: {
                 y: {
-                    min: 50,
+                    min: 0,
                     max: 100,
                     title: {
                         display: true,
-                        text: "Win Rate (%)",
+                        text: "Black win rate (%)",
+                        color: textColor,
                     },
+                    ticks: { stepSize: 25, color: textColor },
                     grid: {
                         color: (ctx: { tick: { value: number } }) =>
                             ctx.tick.value === 50
-                                ? "rgba(0,0,0,0.45)"
-                                : "rgba(0,0,0,0.08)",
+                                ? "rgba(0,0,0,0.55)"
+                                : "rgba(0,0,0,0.12)",
                     },
                 },
                 x: {
-                    title: {
-                        display: true,
-                        text: "Move",
-                    },
+                    title: { display: true, text: "Move", color: textColor },
+                    ticks: { color: textColor, maxTicksLimit: 10 },
+                    grid: { display: false },
                 },
             },
             onHover: (
@@ -166,56 +175,25 @@ const WinRate = ({
                 setMove(snappedIndex);
             },
         }),
-        [hoverX, currentMove, dataLength, setMove]
+        [hoverX, currentMove, dataLength, setMove, textColor]
     );
 
     const plugins = useMemo(
         () => [
             {
-                id: "chartBackground",
+                id: "plotBackground",
                 beforeDraw: (chart: Chart) => {
-                    const { ctx, width, height } = chart;
+                    const { ctx, chartArea } = chart;
+                    if (!chartArea) return;
                     ctx.save();
-                    ctx.fillStyle = "#A9A9A9";
-                    ctx.fillRect(0, 0, width, height);
+                    ctx.fillStyle = PLOT_BACKGROUND;
+                    ctx.fillRect(
+                        chartArea.left,
+                        chartArea.top,
+                        chartArea.width,
+                        chartArea.height
+                    );
                     ctx.restore();
-                },
-            },
-            {
-                id: "leadingFill",
-                beforeDatasetsDraw: (chart: Chart) => {
-                    const { ctx, scales } = chart;
-                    const yScale = scales.y;
-                    const meta = chart.getDatasetMeta(0);
-                    const points = meta.data;
-                    const leaders = leadersRef.current;
-
-                    if (!points || points.length < 2) return;
-
-                    const y50 = yScale.getPixelForValue(50);
-
-                    for (let i = 0; i < points.length - 1; i++) {
-                        const p0 = points[i]!;
-                        const p1 = points[i + 1]!;
-                        // Unanalyzed positions have no y value to fill to.
-                        if (!Number.isFinite(p0.y) || !Number.isFinite(p1.y))
-                            continue;
-                        const leader = leaders[i] ?? "black";
-
-                        ctx.save();
-                        ctx.beginPath();
-                        ctx.moveTo(p0.x, y50);
-                        ctx.lineTo(p0.x, p0.y);
-                        ctx.lineTo(p1.x, p1.y);
-                        ctx.lineTo(p1.x, y50);
-                        ctx.closePath();
-                        ctx.fillStyle =
-                            leader === "black"
-                                ? "rgba(20, 20, 20, 0.8)"
-                                : "rgba(220, 220, 220, 0.8)";
-                        ctx.fill();
-                        ctx.restore();
-                    }
                 },
             },
             {
@@ -233,7 +211,7 @@ const WinRate = ({
                     const { ctx: canvasContext, chartArea, scales } = chart;
                     const xScale = scales.x;
 
-                    // Draw current-move indicator (teal dashed line)
+                    // Current move: teal dashed line.
                     const currentMoveValue = pluginOpts?.currentMove;
                     const length = dataLengthRef.current;
                     if (
@@ -249,13 +227,13 @@ const WinRate = ({
                         canvasContext.moveTo(currentX, chartArea.top);
                         canvasContext.lineTo(currentX, chartArea.bottom);
                         canvasContext.lineWidth = 2;
-                        canvasContext.strokeStyle = "rgba(0, 150, 136, 0.8)";
+                        canvasContext.strokeStyle = "rgba(0, 150, 136, 0.9)";
                         canvasContext.setLineDash([4, 4]);
                         canvasContext.stroke();
                         canvasContext.restore();
                     }
 
-                    // Draw hover line (red solid line)
+                    // Pointer: red solid line.
                     const hoverXValue = pluginOpts?.hoverX;
                     if (hoverXValue != null) {
                         canvasContext.save();
@@ -273,11 +251,10 @@ const WinRate = ({
             {
                 id: "eventListener",
                 beforeEvent: (
-                    chart: Chart,
+                    _chart: Chart,
                     args: { event: { type: string } }
                 ) => {
-                    const event = args.event;
-                    if (event.type === "mouseout") {
+                    if (args.event.type === "mouseout") {
                         setHoverX(null);
                     }
                 },
@@ -287,76 +264,101 @@ const WinRate = ({
     );
 
     const lineData = useMemo((): ChartData<"line"> => {
-        const { black, white } = linePalette;
-
-        if (!data || data.length === 0) {
-            return {
-                labels: [] as number[],
-                datasets: [
-                    {
-                        label: "Win Rate",
-                        data: [] as number[],
-                        fill: false,
-                        borderColor: black,
-                        borderWidth: 2,
-                        tension: 0.2,
-                        pointRadius: 0,
-                    },
-                ],
-            };
-        }
-
-        const leadingRates = data.map((rate) =>
-            rate ? Math.max(rate.black, rate.white) : null
-        );
-
+        const points = data ?? [];
         return {
-            labels: Array.from({ length: data.length }, (_, i) => i),
+            labels: Array.from({ length: points.length }, (_, i) => i),
             datasets: [
                 {
-                    label: "Win Rate",
-                    data: leadingRates,
-                    fill: false,
-                    borderWidth: 2,
+                    label: "Black win rate",
+                    data: points.map((rate) => (rate ? rate.black : null)),
+                    borderColor: "rgba(66, 66, 66, 0.9)",
+                    borderWidth: 1.5,
                     tension: 0.2,
                     pointRadius: 0,
+                    pointHoverRadius: 3,
                     spanGaps: true,
-                    segment: {
-                        borderColor: (ctx: ScriptableLineSegmentContext) => {
-                            const idx = ctx.p0DataIndex;
-                            const baseColor =
-                                leaders[idx] === "black" ? black : white;
-                            return idx < currentMove
-                                ? baseColor
-                                : alpha(baseColor, 0.22);
-                        },
+                    fill: {
+                        target: { value: 50 },
+                        above: BLACK_AREA,
+                        below: WHITE_AREA,
                     },
                 },
             ],
         };
-    }, [data, currentMove, leaders, linePalette]);
+    }, [data]);
+
+    if (!data || data.length === 0) {
+        return (
+            <Box
+                sx={{ my: 1, width: "100%", px: 2, py: 2, textAlign: "center" }}
+            >
+                <Typography variant="body2" color="text.secondary">
+                    {emptyText}
+                </Typography>
+            </Box>
+        );
+    }
+
+    const current = data[currentMove] ?? null;
+    const leader = current
+        ? current.black >= current.white
+            ? "Black"
+            : "White"
+        : null;
 
     return (
         <>
-            {data && data.length > 0 ? (
-                <Box
-                    sx={{
-                        position: "relative",
-                        my: 1,
-                        height: 220,
-                        width: "100%",
-                        cursor: "pointer",
-                    }}
-                >
-                    <Line
-                        ref={chartRef}
-                        data={lineData}
-                        options={options}
-                        plugins={plugins}
-                    />
-                </Box>
-            ) : null}
-            {data && data.length > 0 && typeof scoreLead === "number" ? (
+            <Typography
+                variant="body2"
+                sx={{ textAlign: "center", mt: 1, px: 1 }}
+                role="status"
+            >
+                Move {currentMove}:{" "}
+                {current && leader ? (
+                    <>
+                        <strong>
+                            {leader}{" "}
+                            {Math.max(current.black, current.white).toFixed(1)}%
+                        </strong>{" "}
+                        <Typography
+                            component="span"
+                            variant="body2"
+                            color="text.secondary"
+                        >
+                            ({leader === "Black" ? "White" : "Black"}{" "}
+                            {Math.min(current.black, current.white).toFixed(1)}
+                            %)
+                        </Typography>
+                    </>
+                ) : (
+                    <Typography
+                        component="span"
+                        variant="body2"
+                        color="text.secondary"
+                    >
+                        not analyzed
+                    </Typography>
+                )}
+            </Typography>
+            <Box
+                sx={{
+                    position: "relative",
+                    mb: 1,
+                    height: 200,
+                    width: "100%",
+                    cursor: "pointer",
+                }}
+            >
+                <Line
+                    ref={chartRef}
+                    data={lineData}
+                    options={options}
+                    plugins={plugins}
+                    aria-label="Black's win rate by move. Click to jump to a move."
+                    role="img"
+                />
+            </Box>
+            {typeof scoreLead === "number" ? (
                 <Typography
                     variant="body2"
                     color="text.secondary"
@@ -371,21 +373,6 @@ const WinRate = ({
                     </strong>
                 </Typography>
             ) : null}
-            {data && data.length > 0 ? null : (
-                <Box
-                    sx={{
-                        my: 1,
-                        width: "100%",
-                        px: 2,
-                        py: 2,
-                        textAlign: "center",
-                    }}
-                >
-                    <Typography variant="body2" color="text.secondary">
-                        Run AI analysis to see win rate graph
-                    </Typography>
-                </Box>
-            )}
         </>
     );
 };
