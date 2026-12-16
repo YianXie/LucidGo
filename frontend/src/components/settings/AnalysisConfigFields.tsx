@@ -57,12 +57,15 @@ const AnalysisConfigFields = ({
                 ? `KataGo (${katagoStatus.network})`
                 : "KataGo",
         });
-    } else if (katagoStatus || usingKataGo) {
-        // Listed but disabled, so it's clear KataGo exists and needs setup.
-        // A saved KataGo choice stays selectable.
+    } else if (availableModels.loaded) {
+        // Listed but disabled, so it's clear KataGo exists and what it needs.
+        // No status at all means LucidTree predates KataGo support. A saved
+        // KataGo choice stays selectable.
         modelOptions.push({
             value: KATAGO_MODEL,
-            label: "KataGo (not installed)",
+            label: katagoStatus
+                ? "KataGo (not installed)"
+                : "KataGo (update LucidTree)",
             disabled: !usingKataGo,
         });
     }
@@ -73,9 +76,12 @@ const AnalysisConfigFields = ({
     ) {
         modelOptions.push({ value: selectedModel, label: selectedModel });
     }
-    const katagoUnavailableReason =
-        usingKataGo && katagoStatus && !katagoStatus.available
-            ? katagoStatus.reason
+    const katagoUnavailableReason = !usingKataGo
+        ? null
+        : katagoStatus && !katagoStatus.available
+          ? katagoStatus.reason
+          : availableModels.loaded && !katagoStatus
+            ? "This LucidTree is too old to run KataGo. Update it (`git pull` in LucidTree, or `make setup`) and restart `make run-all`."
             : null;
 
     const algorithmOptions = usingKataGo
