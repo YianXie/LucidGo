@@ -14,7 +14,7 @@ from .models import AnalysisSession, Game
 from .serializers import (AnalysisSessionCreateSerializer,
                           AnalysisSessionDetailSerializer,
                           GameCreateSerializer, GameDetailSerializer,
-                          GameListSerializer)
+                          GameListSerializer, GameRenameSerializer)
 
 logger = logging.getLogger(__name__)
 
@@ -230,6 +230,14 @@ class GameDetailView(APIView):
         game = get_object_or_404(Game, id=game_id)
         serializer = GameDetailSerializer(game)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def patch(self, request: Request, game_id: str) -> Response:
+        """Rename a saved game. Only `name` can change."""
+        game = get_object_or_404(Game, id=game_id)
+        serializer = GameRenameSerializer(game, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(GameDetailSerializer(game).data, status=status.HTTP_200_OK)
 
     def delete(self, request: Request, game_id: str) -> Response:
         game = get_object_or_404(Game, id=game_id)

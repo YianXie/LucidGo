@@ -233,3 +233,25 @@ class GamesWithoutLoginTests(TestCase):
         self.assertEqual(client.get(f"/api/games/{game_id}/").status_code, 200)
         self.assertEqual(client.delete(f"/api/games/{game_id}/").status_code, 204)
         self.assertEqual(client.get(f"/api/games/{game_id}/").status_code, 404)
+
+    def test_rename(self) -> None:
+        client = APIClient()
+        created: Any = client.post(
+            "/api/games/",
+            {"name": "Game 1", "source": "file", "game_data": {"moves": []}},
+            format="json",
+        )
+        game_id = created.data["id"]
+
+        renamed: Any = client.patch(
+            f"/api/games/{game_id}/", {"name": "  Meijin final  "}, format="json"
+        )
+        self.assertEqual(renamed.status_code, 200)
+        self.assertEqual(renamed.data["name"], "Meijin final")
+        # Only the name changes.
+        self.assertEqual(renamed.data["source"], "file")
+
+        too_long: Any = client.patch(
+            f"/api/games/{game_id}/", {"name": "x" * 256}, format="json"
+        )
+        self.assertEqual(too_long.status_code, 400)
