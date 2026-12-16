@@ -18,6 +18,16 @@ import {
     ConfigTextField,
 } from "./ConfigFields";
 
+/**
+ * KataGo network names are long (e.g. kata1-b18c384nbt-s9996604416-d4316597426):
+ * keep the start, which names the architecture, and the end, which tells
+ * releases apart.
+ */
+const shortNetworkName = (name: string, head = 16, tail = 6): string =>
+    name.length <= head + tail + 1
+        ? name
+        : `${name.slice(0, head)}…${name.slice(-tail)}`;
+
 const AnalysisConfigFields = ({
     analysisConfig,
     setAnalysisConfig,
@@ -54,7 +64,7 @@ const AnalysisConfigFields = ({
         modelOptions.push({
             value: KATAGO_MODEL,
             label: katagoStatus.network
-                ? `KataGo (${katagoStatus.network})`
+                ? `KataGo (${shortNetworkName(katagoStatus.network)})`
                 : "KataGo",
         });
     } else if (availableModels.loaded) {
