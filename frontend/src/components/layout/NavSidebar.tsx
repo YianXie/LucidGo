@@ -25,7 +25,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import logo from "/logo.png";
 
-const FEEDBACK_FORM_URL = "https://forms.gle/UUfoY7uhRBXSqvux8";
+const FEEDBACK_FORM_URL =
+    "https://docs.google.com/forms/d/e/1FAIpQLSd1lZB24lr6HgIMJNqvVyx9lT2Q4F2_0iGXPeu3oeQ_MDt3Lg/viewform?usp=publish-editor";
 
 // Visible outline for keyboard users (the default ripple is too faint).
 const focusRing = {
