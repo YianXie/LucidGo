@@ -26,6 +26,18 @@ echo "git, uv $(uv --version | cut -d' ' -f2), node $(node -v): ok"
 if [[ ! -d "$LUCIDTREE_DIR" ]]; then
     step "Cloning LucidTree into $LUCIDTREE_DIR"
     git clone "$LUCIDTREE_REPO" "$LUCIDTREE_DIR"
+elif [[ -d "$LUCIDTREE_DIR/.git" ]]; then
+    # Keep an existing checkout current, so LucidGo's features (e.g. KataGo)
+    # have the LucidTree they need. Only a clean main is updated; anything
+    # else is someone's work in progress, so it is left alone.
+    step "Updating LucidTree in $LUCIDTREE_DIR"
+    branch=$(git -C "$LUCIDTREE_DIR" rev-parse --abbrev-ref HEAD)
+    if [[ $branch == main && -z $(git -C "$LUCIDTREE_DIR" status --porcelain --untracked-files=no) ]]; then
+        git -C "$LUCIDTREE_DIR" pull --ff-only ||
+            echo "Could not update LucidTree; continuing with the current checkout." >&2
+    else
+        echo "LucidTree is on '$branch' or has local changes: not updating it (run \`git pull\` there yourself)." >&2
+    fi
 fi
 
 step "Backend: installing dependencies and creating the database"

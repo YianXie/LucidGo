@@ -12,13 +12,20 @@ export interface AvailableModels {
      * can't. null when LucidTree doesn't report it (older versions).
      */
     katago: KataGoStatus | null;
+    /** Whether LucidTree answered (false while loading or if unreachable). */
+    loaded: boolean;
 }
 
 export type KataGoStatus =
     | { available: true; network: string }
     | { available: false; reason: string };
 
-const EMPTY: AvailableModels = { models: [], default: null, katago: null };
+const EMPTY: AvailableModels = {
+    models: [],
+    default: null,
+    katago: null,
+    loaded: false,
+};
 
 const parseKataGo = (value: unknown): KataGoStatus | null => {
     if (!value || typeof value !== "object") return null;
@@ -49,6 +56,7 @@ const fetchModels = (): Promise<AvailableModels> => {
                 models: Array.isArray(data.models) ? data.models : [],
                 default: typeof data.default === "string" ? data.default : null,
                 katago: parseKataGo(data.katago),
+                loaded: true,
             }))
             .catch(() => {
                 // Let a later form try again (e.g. LucidTree was waking up).
