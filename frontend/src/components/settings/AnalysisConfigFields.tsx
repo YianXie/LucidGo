@@ -335,7 +335,7 @@ const AnalysisConfigFields = ({
                         type="number"
                         value={analysisConfig.general.temperature}
                         inputProps={{ min: 0, max: 1, step: 0.1 }}
-                        tooltip="Softmax temperature for the policy (move probability) numbers LucidTree returns. It never changes which moves are suggested or their order. Lower values concentrate probability on the top moves, higher values spread it out. `0` and `1` both mean unscaled."
+                        tooltip="How randomly the AI picks its move in Play with AI and Self-Play: `0` always plays the best move, higher values sample from the move probabilities (MCTS visits or the network policy), and `1` samples in proportion to them. The seed makes the random picks repeatable. Not used by Minimax or KataGo. In analysis, the suggested moves stay ranked; the temperature only rescales the policy numbers shown."
                         onChange={(v) =>
                             patch("general", { temperature: Number(v) })
                         }

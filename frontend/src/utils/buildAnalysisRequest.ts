@@ -77,6 +77,29 @@ export const buildAnalysisRequest = (
 };
 
 /**
+ * The AI's move is sampled at the config's temperature (LucidTree's
+ * params.move_temperature), so 0 always plays the best move and higher values
+ * vary it; the seed makes the draw repeatable. Minimax and KataGo can't sample.
+ */
+const withMoveTemperature = <T extends { params: object }>(
+    request: T,
+    config: AnalysisConfig
+): T => {
+    const temperature = config.general.temperature;
+    if (
+        !(temperature > 0) ||
+        isKataGo(config) ||
+        config.general.algorithm === "minimax"
+    ) {
+        return request;
+    }
+    return {
+        ...request,
+        params: { ...request.params, move_temperature: temperature },
+    };
+};
+
+/**
  * Request for Play with AI's next move. It reads only the top move, so ask
  * LucidTree for nothing else: prediction graphs alone add one search per
  * follow-up move, which can run MCTS or minimax into LucidTree's time budget.
@@ -86,21 +109,24 @@ export const buildAIMoveRequest = (
     moves: [string, string][],
     toPlay: string
 ) =>
-    buildAnalysisRequest(
-        {
-            ...analysisConfig,
-            output: {
-                ...analysisConfig.output,
-                include_top_moves: 1,
-                include_policy: false,
-                include_winrate: false,
-                include_visits: false,
-                include_prediction_graphs: false,
-                include_ownership: false,
+    withMoveTemperature(
+        buildAnalysisRequest(
+            {
+                ...analysisConfig,
+                output: {
+                    ...analysisConfig.output,
+                    include_top_moves: 1,
+                    include_policy: false,
+                    include_winrate: false,
+                    include_visits: false,
+                    include_prediction_graphs: false,
+                    include_ownership: false,
+                },
             },
-        },
-        moves,
-        toPlay
+            moves,
+            toPlay
+        ),
+        analysisConfig
     );
 
 /**
@@ -115,22 +141,25 @@ export const buildSelfPlayMoveRequest = (
     toPlay: string,
     game: { rules: string; komi: number }
 ) =>
-    buildAnalysisRequest(
-        {
-            ...analysisConfig,
-            general: { ...analysisConfig.general, ...game },
-            output: {
-                ...analysisConfig.output,
-                include_top_moves: 1,
-                include_policy: false,
-                include_winrate: true,
-                include_visits: false,
-                include_prediction_graphs: false,
-                include_ownership: false,
+    withMoveTemperature(
+        buildAnalysisRequest(
+            {
+                ...analysisConfig,
+                general: { ...analysisConfig.general, ...game },
+                output: {
+                    ...analysisConfig.output,
+                    include_top_moves: 1,
+                    include_policy: false,
+                    include_winrate: true,
+                    include_visits: false,
+                    include_prediction_graphs: false,
+                    include_ownership: false,
+                },
             },
-        },
-        moves,
-        toPlay
+            moves,
+            toPlay
+        ),
+        analysisConfig
     );
 
 export const buildWinrateRequest = (
