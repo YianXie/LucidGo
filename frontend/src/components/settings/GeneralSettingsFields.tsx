@@ -10,7 +10,8 @@ const GeneralSettingsFields = ({
 }) => {
     return (
         <ConfigCheckbox
-            label="Auto-save analysis sessions"
+            label="Save new games automatically"
+            tooltip="When Analyze all moves finishes on a board that isn't saved yet, save the game and its analysis to Saved games."
             checked={generalSettings.auto_save_games}
             onChange={(checked) =>
                 setGeneralSettings({

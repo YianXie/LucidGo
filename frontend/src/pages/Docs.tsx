@@ -1,6 +1,7 @@
+import usePageTitle from "@/hooks/usePageTitle";
 import Box from "@mui/material/Box";
 import Markdown from "react-markdown";
-import { useLocation, useParams } from "react-router-dom";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import rehypeRaw from "rehype-raw";
@@ -16,11 +17,22 @@ import SidebarLink from "../components/common/SidebarLink";
 
 // Ids are fixed (not derived from the bundled file names, which Vite
 // hashes or inlines in production) so /docs/<id> links keep working.
-const docs: { id: string; title: string; content: string }[] = [
+// `hidden` docs are reachable by link but left out of the sidebar.
+const docs: {
+    id: string;
+    title: string;
+    content: string;
+    hidden?: boolean;
+}[] = [
     { id: "get-started", title: "Get Started", content: getStarted },
     { id: "installation", title: "Installation", content: installation },
     { id: "how-to-use", title: "How to Use", content: howToUse },
-    { id: "github-action", title: "GitHub Action", content: githubAction },
+    {
+        id: "github-action",
+        title: "GitHub Action",
+        content: githubAction,
+        hidden: true,
+    },
 ];
 
 const Docs = () => {
@@ -28,26 +40,33 @@ const Docs = () => {
     const location = useLocation();
     const sidebarContent = (
         <Sidebar title="Documentation">
-            {docs.map((doc) => (
-                <SidebarLink
-                    key={doc.id}
-                    to={`/docs/${doc.id}`}
-                    isActive={location.pathname === `/docs/${doc.id}`}
-                >
-                    {doc.title}
-                </SidebarLink>
-            ))}
+            {docs
+                .filter((doc) => !doc.hidden)
+                .map((doc) => (
+                    <SidebarLink
+                        key={doc.id}
+                        to={`/docs/${doc.id}`}
+                        isActive={location.pathname === `/docs/${doc.id}`}
+                    >
+                        {doc.title}
+                    </SidebarLink>
+                ))}
         </Sidebar>
     );
 
-    const content = docs.find((doc) => doc.id === id)?.content;
+    const doc = docs.find((d) => d.id === id);
+    const content = doc?.content;
+    usePageTitle(doc ? `${doc.title} · Docs` : "Docs");
+
+    // /docs/ opens the first doc instead of an empty page.
+    if (!id) return <Navigate to={`/docs/${docs[0].id}/`} replace />;
 
     return (
         <SidebarLayout
             sidebar={sidebarContent}
             hasContent={!!content}
-            welcomeTitle="Welcome to the documentation page"
-            welcomeSubtitle="Click on a documentation to read it."
+            welcomeTitle="Page not found"
+            welcomeSubtitle="That documentation page doesn't exist. Pick one from the list."
             contentSx={{
                 p: 3,
                 "& .prose": { maxWidth: "none" },

@@ -44,8 +44,10 @@ import {
 import { MAX_COMPARE_LANES, compareColorAt } from "@/utils/compareColors";
 import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import TuneIcon from "@mui/icons-material/Tune";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
@@ -102,8 +104,10 @@ const Compare = () => {
 
     useEffect(() => {
         if (gameIDs.length < 2 || gameIDs.length > MAX_COMPARE_LANES) {
-            toast.error("An error has occurred when comparing games.");
-            navigate("/");
+            toast.error(
+                `A comparison needs 2 to ${MAX_COMPARE_LANES} games. Tick the boards to compare on the Analyze page.`
+            );
+            navigate("/analyze/", { replace: true });
             return;
         }
 
@@ -120,8 +124,10 @@ const Compare = () => {
                 const entries = responses.map((r) => r.data);
                 const firstGameData = entries[0]?.game_data;
                 if (!firstGameData) {
-                    toast.error("Failed to load game data.");
-                    navigate("/");
+                    toast.error(
+                        "Couldn't open the comparison: a game has no moves."
+                    );
+                    navigate("/games/", { replace: true });
                     return;
                 }
 
@@ -178,8 +184,14 @@ const Compare = () => {
             } catch (error) {
                 if (cancelled) return;
                 console.error("Failed to load games for comparison:", error);
-                toast.error("Failed to load games for comparison.");
-                navigate("/");
+                const status = (error as { response?: { status?: number } })
+                    .response?.status;
+                toast.error(
+                    status === 404
+                        ? "Couldn't open the comparison: one of its games was deleted."
+                        : `Couldn't open the comparison: ${getErrorMessage(error)}`
+                );
+                navigate("/games/", { replace: true });
             }
         };
 
@@ -362,6 +374,21 @@ const Compare = () => {
 
         const message = analyzeAllMessage(outcome, numMoves);
         if (message) toast[message.level](`${lane.name}: ${message.text}`);
+
+        // Like Analyze, keep a complete run with the lane's saved game.
+        if (outcome.status === "done" && outcome.failed === 0) {
+            try {
+                await api.post(`${GAMES_URL}${lane.gameID}/analyses/`, {
+                    analysis_config: config,
+                    results: outcome.results,
+                });
+            } catch (error) {
+                console.error("Failed to save analysis session:", error);
+                toast.error(
+                    `${lane.name}: the analysis finished but couldn't be saved.`
+                );
+            }
+        }
     };
 
     const cancelAnalyzeAll = () =>
@@ -455,6 +482,16 @@ const Compare = () => {
         [lanes]
     );
 
+    const winrateSeries = useMemo(
+        () =>
+            lanes.map((lane) => ({
+                label: lane.name,
+                color: lane.color,
+                data: lane.winrate,
+            })),
+        [lanes]
+    );
+
     const legendItems = useMemo(
         () => lanes.map((lane) => ({ name: lane.name, color: lane.color })),
         [lanes]
@@ -488,7 +525,7 @@ const Compare = () => {
         currentMoveIndex,
         onMoveChange,
         onPassMove,
-        winrateData: activeLane?.winrate ?? [],
+        winrateSeries,
         setCurrentMoveIndex: (move: number) => setCurrentMoveIndex(move),
         aiView,
         onAiViewChange: (updates: Partial<AiViewSettings>) =>
@@ -534,7 +571,27 @@ const Compare = () => {
                 position="relative"
                 sx={{ mb: 1 }}
             >
-                <Typography variant="h4" fontWeight={500} textAlign="center">
+                <Box sx={{ position: "absolute", left: 0 }}>
+                    <Button
+                        startIcon={<ArrowBackIcon />}
+                        onClick={() =>
+                            // Back to where the comparison was opened from,
+                            // or Analyze when it was opened directly.
+                            window.history.state?.idx > 0
+                                ? navigate(-1)
+                                : navigate("/analyze/")
+                        }
+                        sx={{ textTransform: "none" }}
+                    >
+                        Back
+                    </Button>
+                </Box>
+                <Typography
+                    variant="h4"
+                    component="h1"
+                    fontWeight={500}
+                    textAlign="center"
+                >
                     Compare
                 </Typography>
                 <Box
@@ -630,7 +687,8 @@ const Compare = () => {
                             />
                             {aiView.showWinrateGraph && (
                                 <WinRate
-                                    data={activeLane?.winrate ?? []}
+                                    data={null}
+                                    series={winrateSeries}
                                     setMove={setCurrentMoveIndex}
                                     currentMove={currentMoveIndex}
                                 />

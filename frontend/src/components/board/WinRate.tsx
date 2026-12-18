@@ -30,6 +30,13 @@ ChartJS.register(
 
 type WinratePoint = { black: number; white: number };
 
+/** One line on a multi-line chart (Compare: one per lane). */
+export type WinRateSeries = {
+    label: string;
+    color: string;
+    data: (WinratePoint | null)[];
+};
+
 // The plot area is a mid grey in both themes, so Black's and White's
 // shading both stand out against it.
 const PLOT_BACKGROUND = "#9e9e9e";
@@ -42,11 +49,12 @@ const WHITE_AREA = "rgba(250, 250, 250, 0.92)";
  * does, so a lead changing hands crosses the middle line.
  */
 const WinRate = ({
-    data,
+    data: dataProp,
     setMove,
     currentMove,
     scoreLead,
     emptyText = "Run AI analysis to see the win rate graph",
+    series,
 }: {
     /** One entry per position; null where that position was not analyzed. */
     data: (WinratePoint | null)[] | null | undefined;
@@ -56,7 +64,25 @@ const WinRate = ({
     scoreLead?: number | null;
     /** Shown instead of the chart while there is no data. */
     emptyText?: string;
+    /**
+     * Several lines instead of `data` (Compare), each in its lane's colour
+     * and without the black/white shading.
+     */
+    series?: WinRateSeries[];
 }) => {
+    let data = dataProp;
+    const multi = series !== undefined;
+    const seriesWithData = (series ?? []).filter((s) =>
+        s.data.some((point) => point !== null)
+    );
+    if (multi) {
+        // The longest lane sets the x axis; all lanes share one game.
+        const longest = seriesWithData.reduce<(WinratePoint | null)[]>(
+            (acc, s) => (s.data.length > acc.length ? s.data : acc),
+            []
+        );
+        data = longest.length > 0 ? longest : null;
+    }
     const theme = useTheme();
     const [hoverX, setHoverX] = useState<number | null>(null);
     const chartRef = useRef<Chart<"line"> | null>(null);
@@ -68,6 +94,8 @@ const WinRate = ({
     dataLengthRef.current = dataLength;
     const dataRef = useRef(data);
     dataRef.current = data;
+    const seriesRef = useRef(seriesWithData);
+    seriesRef.current = seriesWithData;
 
     const textColor = theme.palette.text.secondary;
 
@@ -85,6 +113,11 @@ const WinRate = ({
                         title: (items: TooltipItem<"line">[]) =>
                             `Move ${items[0]?.dataIndex ?? 0}`,
                         label: (item: TooltipItem<"line">) => {
+                            const lane = seriesRef.current[item.datasetIndex];
+                            if (seriesRef.current.length > 0 && lane) {
+                                const p = lane.data[item.dataIndex];
+                                return `${lane.label}: ${p ? `Black ${p.black.toFixed(1)}%` : "not analyzed"}`;
+                            }
                             const point = dataRef.current?.[item.dataIndex];
                             if (!point) return "Not analyzed";
                             return `Black ${point.black.toFixed(1)}% · White ${point.white.toFixed(1)}%`;
@@ -265,6 +298,23 @@ const WinRate = ({
 
     const lineData = useMemo((): ChartData<"line"> => {
         const points = data ?? [];
+        if (multi) {
+            return {
+                labels: Array.from({ length: points.length }, (_, i) => i),
+                datasets: seriesWithData.map((s) => ({
+                    label: s.label,
+                    data: s.data.map((rate) => (rate ? rate.black : null)),
+                    borderColor: s.color,
+                    backgroundColor: s.color,
+                    borderWidth: 2,
+                    tension: 0.2,
+                    pointRadius: 0,
+                    pointHoverRadius: 3,
+                    spanGaps: true,
+                    fill: false,
+                })),
+            };
+        }
         return {
             labels: Array.from({ length: points.length }, (_, i) => i),
             datasets: [
@@ -285,7 +335,8 @@ const WinRate = ({
                 },
             ],
         };
-    }, [data]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data, multi, series]);
 
     if (!data || data.length === 0) {
         return (
@@ -296,6 +347,64 @@ const WinRate = ({
                     {emptyText}
                 </Typography>
             </Box>
+        );
+    }
+
+    if (multi) {
+        return (
+            <>
+                <Box sx={{ mt: 1, px: 1, textAlign: "center" }} role="status">
+                    <Typography variant="body2" component="span">
+                        Move {currentMove}, Black's win rate:{" "}
+                    </Typography>
+                    {seriesWithData.map((s) => {
+                        const p = s.data[currentMove];
+                        return (
+                            <Typography
+                                key={s.label}
+                                variant="body2"
+                                component="span"
+                                sx={{ whiteSpace: "nowrap", mx: 0.5 }}
+                            >
+                                <Box
+                                    component="span"
+                                    aria-hidden
+                                    sx={{
+                                        display: "inline-block",
+                                        width: 10,
+                                        height: 10,
+                                        borderRadius: "50%",
+                                        bgcolor: s.color,
+                                        mr: 0.5,
+                                    }}
+                                />
+                                {s.label}{" "}
+                                <strong>
+                                    {p ? `${p.black.toFixed(1)}%` : "–"}
+                                </strong>
+                            </Typography>
+                        );
+                    })}
+                </Box>
+                <Box
+                    sx={{
+                        position: "relative",
+                        mb: 1,
+                        height: 200,
+                        width: "100%",
+                        cursor: "pointer",
+                    }}
+                >
+                    <Line
+                        ref={chartRef}
+                        data={lineData}
+                        options={options}
+                        plugins={plugins}
+                        aria-label="Black's win rate by move for each lane. Click to jump to a move."
+                        role="img"
+                    />
+                </Box>
+            </>
         );
     }
 

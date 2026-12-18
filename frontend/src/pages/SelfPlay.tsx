@@ -15,6 +15,7 @@ import useMoveKeys from "@/hooks/useMoveKeys";
 import usePageTitle from "@/hooks/usePageTitle";
 import useSelfPlay from "@/hooks/useSelfPlay";
 import type { AnalysisConfig, GameData } from "@/types/game";
+import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove } from "@/utils/moves";
 import {
     MAX_MOVE_LIMIT,
@@ -22,9 +23,13 @@ import {
     type Side,
     describeEngine,
 } from "@/utils/selfPlay";
+import { downloadTextFile, movesToSgf } from "@/utils/sgf";
+import DownloadIcon from "@mui/icons-material/Download";
+import OpenInBrowserIcon from "@mui/icons-material/OpenInBrowser";
 import PauseIcon from "@mui/icons-material/Pause";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
+import SaveIcon from "@mui/icons-material/Save";
 import SkipNextIcon from "@mui/icons-material/SkipNext";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -37,6 +42,19 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+
+import api from "../api";
+import { GAMES_URL } from "../constants";
+
+/** "b"/"w" from a self-play result such as "White resigned, Black wins". */
+const winnerFromResult = (result: string | null): string => {
+    if (!result) return "Unknown";
+    if (/black wins/i.test(result)) return "b";
+    if (/white wins/i.test(result)) return "w";
+    return "Unknown";
+};
 
 const NO_OVERLAYS: AnalysisOverlay[] = [];
 const noop = () => {};
@@ -83,9 +101,39 @@ const SelfPlay = () => {
                 black: describeEngine(configs.B, availableModels.default),
                 white: describeEngine(configs.W, availableModels.default),
             },
+            winner: winnerFromResult(result),
         }),
-        [moves, komi, configs, availableModels.default]
+        [moves, komi, configs, availableModels.default, result]
     );
+
+    const navigate = useNavigate();
+    // The saved copy of this game and how many moves it had, so a game that
+    // went on after saving is saved again.
+    const [saved, setSaved] = useState<{ id: string; moves: number } | null>(
+        null
+    );
+    const [saving, setSaving] = useState(false);
+    const savedIsCurrent = saved !== null && saved.moves === moves.length;
+
+    const saveGame = async (): Promise<string | null> => {
+        if (savedIsCurrent) return saved.id;
+        setSaving(true);
+        try {
+            const { data } = await api.post<{ id: string }>(GAMES_URL, {
+                name: `Self-play: ${gameData.players?.black} vs ${gameData.players?.white}`,
+                source: "live",
+                game_data: gameData,
+                sgf_data: movesToSgf(gameData),
+            });
+            setSaved({ id: data.id, moves: moves.length });
+            return data.id;
+        } catch (error) {
+            toast.error(`Couldn't save the game: ${getErrorMessage(error)}`);
+            return null;
+        } finally {
+            setSaving(false);
+        }
+    };
 
     const shownMove = viewIndex ?? moves.length;
     const showMove = (index: number) => {
@@ -111,6 +159,7 @@ const SelfPlay = () => {
 
     const handleReset = () => {
         reset();
+        setSaved(null);
         setViewIndex(null);
         lastSoundedRef.current = 0;
     };
@@ -172,7 +221,7 @@ const SelfPlay = () => {
                 </Button>
             </Stack>
             <ConfigSlider
-                label="Delay (ms):"
+                label="Delay (ms)"
                 tooltip="Pause after each move before the next one is requested. Each move also takes as long as that side's engine needs to choose it."
                 value={delayMs}
                 min={0}
@@ -182,7 +231,7 @@ const SelfPlay = () => {
                 onChange={setDelayMs}
             />
             <ConfigTextField
-                label="Move limit:"
+                label="Move limit"
                 type="number"
                 value={moveLimit}
                 inputProps={{ min: 1, max: MAX_MOVE_LIMIT, step: 10 }}
@@ -205,8 +254,66 @@ const SelfPlay = () => {
                 }
                 label="Stone sound"
             />
+            <Stack
+                direction="row"
+                spacing={1}
+                sx={{
+                    flexWrap: "wrap",
+                    "& .MuiButton-root": { textTransform: "none" },
+                }}
+                useFlexGap
+            >
+                <Button
+                    size="small"
+                    startIcon={<SaveIcon />}
+                    disabled={
+                        moves.length === 0 ||
+                        running ||
+                        saving ||
+                        savedIsCurrent
+                    }
+                    onClick={async () => {
+                        if (await saveGame())
+                            toast.success("Saved to your games");
+                    }}
+                >
+                    {savedIsCurrent ? "Saved" : "Save game"}
+                </Button>
+                <Button
+                    size="small"
+                    startIcon={<DownloadIcon />}
+                    disabled={moves.length === 0}
+                    onClick={() =>
+                        downloadTextFile(
+                            `self-play-${moves.length}-moves.sgf`,
+                            movesToSgf(gameData)
+                        )
+                    }
+                >
+                    Download SGF
+                </Button>
+                <Button
+                    size="small"
+                    startIcon={<OpenInBrowserIcon />}
+                    disabled={moves.length === 0 || running || saving}
+                    onClick={async () => {
+                        const id = await saveGame();
+                        if (id) navigate(`/analyze/?gameID=${id}`);
+                    }}
+                >
+                    Open in Analyze
+                </Button>
+            </Stack>
+            {running && moves.length > 0 && (
+                <Typography variant="caption" color="text.secondary">
+                    Pause to save the game or open it in Analyze.
+                </Typography>
+            )}
         </Stack>
     );
+
+    // Rules and komi are fixed once a game is under way.
+    const gameStarted = moves.length > 0 || thinking;
 
     const gameSettingsPanel = (
         <Stack spacing={2} sx={{ p: 2 }}>
@@ -214,11 +321,12 @@ const SelfPlay = () => {
                 Game
             </Typography>
             <ConfigSelect
-                label="Rules:"
+                label="Rules"
                 value={rules}
                 id="self-play-rules-select"
                 labelID="self-play-rules-label"
-                tooltip="Shared by both sides. It changes how the engines score finished positions in their search."
+                tooltip="Shared by both sides. It changes how the engines score finished positions in their search. Fixed once the game starts: press New game to change it."
+                disabled={gameStarted}
                 options={[
                     { value: "japanese", label: "Japanese" },
                     { value: "chinese", label: "Chinese" },
@@ -226,11 +334,12 @@ const SelfPlay = () => {
                 onChange={setRules}
             />
             <ConfigTextField
-                label="Komi:"
+                label="Komi"
                 type="number"
                 value={komi}
                 inputProps={{ min: 0.5, max: 10.5, step: 1.0 }}
-                tooltip="Shared by both sides."
+                tooltip="Shared by both sides. Fixed once the game starts: press New game to change it."
+                disabled={gameStarted}
                 onChange={(v) => setKomi(Number(v))}
             />
         </Stack>

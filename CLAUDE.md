@@ -92,9 +92,9 @@ Two Django apps under `backend/`:
 
 - `/demo/` — Ephemeral multi-board sandbox; no game persistence unless manually saved (not linked from the nav; `/analyze/` covers it)
 - `/analyze/` — Full game management: upload, navigate, analyze, select boards for comparison; loads game via `?gameID=<uuid>` query param
-- `/self-play/` — AI vs AI viewer: each side picks its own algorithm and model; `useSelfPlay` requests one move at a time (`buildSelfPlayMoveRequest`, shared rules/komi), with start/pause/step, a delay between moves and a move limit (LucidTree rarely passes)
+- `/self-play/` — AI vs AI viewer: each side picks its own algorithm and model; `useSelfPlay` requests one move at a time (`buildSelfPlayMoveRequest`, shared rules/komi), with start/pause/step, a delay between moves and a move limit (LucidTree rarely passes). When paused or finished the game can be saved (source `live`), downloaded as SGF or opened in Analyze
 - `/compare?gameIDs=id1,id2,...` — Side-by-side multi-lane overlay board for 2–5 games
-- `/settings/` and `/settings/:id/` — General settings and the default analysis config
+- `/settings/` and `/settings/:id/` — One page: general settings and the default analysis config (`:id` = `general-settings` / `analysis-config` scrolls to that section). One Save for both; unsaved changes show a bar and a `beforeunload` warning (BrowserRouter has no `useBlocker`, so in-app navigation is not blocked)
 - `/games/` — Saved games list (`SavedGames.tsx`): search, sort, rename, download SGF, delete; `/profile/` redirects here
 - `/docs/:id/` — MDX-rendered documentation
 
@@ -116,12 +116,14 @@ Two Django apps under `backend/`:
 - **Analyze All Moves.** `utils/analyzeAll.ts` runs the positions one by one with an `AbortController` (Cancel on the board's loading overlay), stops after 3 failures in a row, and reports once with a single toast. Unreached or failed positions keep their previous result. A session is saved only after a complete run.
 - **Top moves.** `TopMovesTable` lists the current position's `top_moves` (win rate, score, visits, policy). Hovering, focusing or clicking a row sets `GameBoard`'s `previewTopMoveIndex`, which rings the move and draws its prediction graph, the same as hovering the move on the board.
 - **Play with AI.** The user picks a colour (`GameState.userColor`); `GameBoard` handles AI replies, undo, resign and two passes. `onLiveGameEnd` turns the board into an ordinary review board (`live: false`, `source: "live"`, SGF from `utils/sgf.ts`), so it can be navigated, analyzed and saved.
-- **Win-rate chart.** `WinRate` plots Black's win rate on a fixed 0–100 axis, shaded against the 50% line.
+- **Win-rate chart.** `WinRate` plots Black's win rate on a fixed 0–100 axis, shaded against the 50% line. With `series` (Compare) it draws one coloured line per lane instead.
+- **Analysis buttons.** `AnalysisActionButtons` (Analyze, Compare, mobile drawer): "Analyze this position" (primary), "Analyze all moves", "Quick win rate" (`/winrate/`), plus Save/Discard settings when the draft is dirty. `AnalysisConfigFields` groups the settings into General (engine, algorithm, strength, rules, komi, max time), Output and Advanced (search tuning, temperature, seed).
+- **Duplicate board.** `duplicateBoard` in `Analyze.tsx` opens the same game on a new board (for comparing configs).
 - **Confirmations.** Unsave and Delete board (when a game is loaded) go through `ConfirmDialog`.
 
 ### Compare Page Lane Model
 
-`Compare.tsx` reads `?gameIDs=` from the URL and builds a `CompareLane[]` array. Each lane has its own `analysisConfig`, `analysisData`, `winrate`, and a color from `frontend/src/utils/compareColors.ts` (5-color high-contrast palette). `GameBoard` receives an `overlays[]` prop instead of a single `analysisData`; top-1 markers per lane are fan-offset on colliding positions and color-coded. A **Run for All** toggle parallelizes actions across lanes via `Promise.all`.
+`Compare.tsx` reads `?gameIDs=` from the URL and builds a `CompareLane[]` array. Each lane has its own `analysisConfig`, `analysisData`, `winrate`, and a color from `frontend/src/utils/compareColors.ts` (5-color high-contrast palette). `GameBoard` receives an `overlays[]` prop instead of a single `analysisData`; top-1 markers per lane are fan-offset on colliding positions and color-coded. A **Run for all lanes** toggle parallelizes actions across lanes via `Promise.all`. The lanes' win rates share one chart (`winrateSeries`), and a complete Analyze all moves run saves an `AnalysisSession` for that lane's game. Bad or missing game ids send the user back to Analyze / Saved games with a toast.
 
 ### Analysis Config
 

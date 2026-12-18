@@ -45,7 +45,7 @@ const formatDate = (dateString: string): string => {
 const SOURCE_LABELS: Record<GameSource, string> = {
     file: "Uploaded",
     sample: "Sample",
-    live: "Played vs AI",
+    live: "Played with AI",
     none: "Other",
 };
 

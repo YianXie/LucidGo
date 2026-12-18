@@ -16,12 +16,13 @@ import {
     type GameState,
     type HistoryAnalysisSession,
 } from "@/types/game";
-import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
+import { isKataGo, sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { positionSummary } from "@/utils/position";
 import { movesToSgf } from "@/utils/sgf";
 import BookmarkIcon from "@mui/icons-material/Bookmark";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import CheckIcon from "@mui/icons-material/Check";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
 import HistoryIcon from "@mui/icons-material/History";
 import TuneIcon from "@mui/icons-material/Tune";
@@ -58,6 +59,7 @@ const Game = ({
     onSaveGame,
     onUnsaveGame,
     onDeleteBoard,
+    onDuplicateBoard,
     onSaveAnalysisSettings,
     onResetAnalysisSettings,
     analysisConfigIsDirty,
@@ -91,6 +93,8 @@ const Game = ({
     onSaveGame?: () => void;
     onUnsaveGame?: () => void;
     onDeleteBoard?: () => void;
+    /** Adds a board with the same game, to compare settings. */
+    onDuplicateBoard?: () => void;
     onSaveAnalysisSettings: () => void;
     onResetAnalysisSettings: () => void;
     analysisConfigIsDirty: boolean;
@@ -134,25 +138,25 @@ const Game = ({
     useEffect(() => {
         if (!compareOk)
             setCompareCheckboxTooltipTitle(
-                "At least two analyzed games are required to start comparison"
+                "Load the same game on at least two boards to compare them (Duplicate board does it in one click)"
             );
         else if (gameState.live)
             setCompareCheckboxTooltipTitle(
-                "Only uploaded or sample games can be compared"
+                "Finish the game against the AI to compare it"
             );
         else if (!gameState.gameData?.moves)
-            setCompareCheckboxTooltipTitle("Game not initialized");
+            setCompareCheckboxTooltipTitle("Load a game on this board first");
         else if (selectedGameIndex && selectedGameIndex.length >= 5)
             setCompareCheckboxTooltipTitle(
-                "Too many games are selected - unselect some first"
+                "Up to 5 boards can be compared: unselect one first"
             );
         else if (selectedGameSGF && gameState.sgfContent !== selectedGameSGF)
             setCompareCheckboxTooltipTitle(
-                "Games must have the same SGF content to be compared"
+                "Only boards with the same game can be compared"
             );
         else if (thisSelected)
-            setCompareCheckboxTooltipTitle("Unselect this game");
-        else setCompareCheckboxTooltipTitle("Select this game for comparison");
+            setCompareCheckboxTooltipTitle("Remove from the comparison");
+        else setCompareCheckboxTooltipTitle("Select for comparison");
     }, [
         compareOk,
         gameState.gameData?.moves,
@@ -207,6 +211,8 @@ const Game = ({
     };
 
     const controlsProps = {
+        disabled: !gameState.gameData,
+        showTerritoryToggle: isKataGo(gameState.analysisConfig),
         maxMove: gameState.gameData?.moves.length,
         live: gameState.live,
         currentMoveIndex: gameState.currentMoveIndex,
@@ -339,6 +345,29 @@ const Game = ({
                                 </span>
                             </Tooltip>
                         )}
+                        {onDuplicateBoard && (
+                            <Tooltip
+                                title={
+                                    gameState.gameData && !gameState.live
+                                        ? "Duplicate board (to compare settings)"
+                                        : ""
+                                }
+                                arrow
+                            >
+                                <span>
+                                    <IconButton
+                                        aria-label="Duplicate board"
+                                        onClick={onDuplicateBoard}
+                                        disabled={
+                                            !gameState.gameData ||
+                                            gameState.live
+                                        }
+                                    >
+                                        <ContentCopyIcon />
+                                    </IconButton>
+                                </span>
+                            </Tooltip>
+                        )}
                         {onDeleteBoard && (
                             <Tooltip title={"Delete board"} arrow>
                                 <IconButton
@@ -359,6 +388,12 @@ const Game = ({
                             <Tooltip title={compareCheckboxTooltipTitle} arrow>
                                 <span>
                                     <Checkbox
+                                        slotProps={{
+                                            input: {
+                                                "aria-label":
+                                                    "Select for comparison",
+                                            },
+                                        }}
                                         checked={
                                             selectedGameIndex !== null &&
                                             selectedGameIndex !== undefined &&
@@ -609,7 +644,7 @@ const Game = ({
                     }}
                 >
                     <Typography variant="subtitle1" fontWeight={500}>
-                        Analysis Settings
+                        Analysis settings
                     </Typography>
                     {gameState.gameID &&
                         analysisSessions &&
@@ -709,6 +744,7 @@ const Game = ({
                 <AnalysisActionButtons
                     isDirty={analysisConfigIsDirty}
                     disabled={gameState.gameData === null}
+                    disabledReason="Load a game on this board to analyze it."
                     onReset={onResetAnalysisSettings}
                     onSave={onSaveAnalysisSettings}
                     onGenerateWinrate={onGenerateWinrate}

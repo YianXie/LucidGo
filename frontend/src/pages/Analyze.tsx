@@ -1,4 +1,5 @@
 import api, { postWithRateLimitRetry } from "@/api";
+import AnalysisActionButtons from "@/components/board/AnalysisActionButtons";
 import ComparisonReadyIndicator from "@/components/board/ComparisonReadyIndicator";
 import Game from "@/components/board/Game";
 import { type GameBoardHandle } from "@/components/board/GameBoard";
@@ -45,7 +46,6 @@ import CheckIcon from "@mui/icons-material/Check";
 import HistoryIcon from "@mui/icons-material/History";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Grow from "@mui/material/Grow";
 import IconButton from "@mui/material/IconButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
@@ -626,6 +626,7 @@ const Demo = () => {
         }
 
         const savedGameIDs: string[] = [];
+        let failed = false;
         for (const idx of selectedGameIndex) {
             const game = games[idx];
 
@@ -639,7 +640,9 @@ const Demo = () => {
             try {
                 const savedGameID = await onSaveGame(idx, true);
                 if (savedGameID) savedGameIDs.push(savedGameID as string);
+                else failed = true;
             } catch (error) {
+                failed = true;
                 console.error(
                     "Error while saving games for comparison:",
                     error
@@ -648,6 +651,12 @@ const Demo = () => {
             } finally {
                 updateGame(idx, { loading: false });
             }
+        }
+        if (failed) {
+            toast.error(
+                "Couldn't save every selected board, so the comparison was not opened. Try again."
+            );
+            return;
         }
         navigate(`/compare?gameIDs=${savedGameIDs.join(",")}`);
     };
@@ -685,20 +694,45 @@ const Demo = () => {
         }, ANIMATION_MS);
     };
 
-    const requestCreateBoard = () => {
+    const requestCreateBoard = (board?: GameState) => {
         if (isAnimating) return;
         if (animationTimerRef.current) clearTimeout(animationTimerRef.current);
 
         const newIndex = games.length;
         setGames((prev) => [
             ...prev,
-            defaultBoard(userSettings.analysis_config),
+            board ?? defaultBoard(userSettings.analysis_config),
         ]);
         setCreatingGameIndex(newIndex);
         animationTimerRef.current = setTimeout(() => {
             animationTimerRef.current = null;
             setCreatingGameIndex(null);
         }, ANIMATION_MS);
+    };
+
+    /**
+     * A new board with the same game and settings, but no analysis: the
+     * quickest way to compare two configs on one game.
+     */
+    const duplicateBoard = (gameIndex: number) => {
+        const game = games[gameIndex];
+        if (!game?.gameData) return;
+        const copy: GameState = {
+            ...defaultBoard(game.draftAnalysisConfig),
+            name: `${game.name || defaultGameName(game, gameIndex)} (copy)`,
+            gameData: game.gameData,
+            sgfContent: game.sgfContent || movesToSgf(game.gameData),
+            source: game.source === "none" ? "file" : game.source,
+            currentMoveIndex: game.currentMoveIndex,
+            analysisConfig: structuredClone(game.draftAnalysisConfig),
+            draftAnalysisConfig: structuredClone(game.draftAnalysisConfig),
+            aiView: game.aiView,
+        };
+        requestCreateBoard(copy);
+        setActiveBoardId(copy.boardId);
+        toast.info(
+            "Board duplicated. Change its settings, then tick both boards to compare them."
+        );
     };
 
     // Keyboard shortcuts act on the active board (the only one, if alone).
@@ -842,6 +876,7 @@ const Demo = () => {
                             onUnsaveGame={() =>
                                 askConfirmation("unsave", game.boardId)
                             }
+                            onDuplicateBoard={() => duplicateBoard(gameIndex)}
                             onDeleteBoard={() =>
                                 game.gameData
                                     ? askConfirmation("delete", game.boardId)
@@ -902,10 +937,10 @@ const Demo = () => {
                     sx={{
                         borderColor: "divider",
                     }}
-                    onClick={requestCreateBoard}
+                    onClick={() => requestCreateBoard()}
                     disabled={isAnimating}
                 >
-                    Add Board
+                    Add board
                 </Button>
             </Box>
 
@@ -1051,82 +1086,30 @@ const Demo = () => {
                         }
                     />
                 </Box>
-                <Box
-                    sx={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 2,
-                        p: 2,
-                        borderTop: 1,
-                        borderColor: "divider",
-                        flexShrink: 0,
-                    }}
-                >
-                    {analysisConfigIsDirty(currentSettingsIndex) && (
-                        <Box sx={{ display: "flex", gap: 1 }}>
-                            <Grow in={true} timeout="auto">
-                                <Button
-                                    variant="outlined"
-                                    color="error"
-                                    onClick={() =>
-                                        onResetAnalysisSettings(
-                                            currentSettingsIndex
-                                        )
-                                    }
-                                    fullWidth
-                                    sx={{
-                                        "&:hover": {
-                                            backgroundColor:
-                                                "rgba(211, 47, 47, 0.08)",
-                                            borderColor: "#d32f2f",
-                                        },
-                                    }}
-                                >
-                                    Reset
-                                </Button>
-                            </Grow>
-                            <Grow in={true} timeout="auto">
-                                <Button
-                                    variant="contained"
-                                    onClick={() =>
-                                        onSaveAnalysisSettings(
-                                            currentSettingsIndex
-                                        )
-                                    }
-                                    fullWidth
-                                >
-                                    Save
-                                </Button>
-                            </Grow>
-                        </Box>
-                    )}
-                    <Button
-                        variant="contained"
-                        onClick={() => onGenerateWinrate(currentSettingsIndex)}
-                        disabled={settingsBoard.gameData === null}
-                        fullWidth
-                    >
-                        Generate Winrate
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={() =>
-                            onAnalyzeCurrentMove(currentSettingsIndex)
-                        }
-                        disabled={settingsBoard.gameData === null}
-                        fullWidth
-                    >
-                        Analyze Current Move
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={() => onAnalyzeAllMoves(currentSettingsIndex)}
-                        disabled={settingsBoard.gameData === null}
-                        fullWidth
-                    >
-                        Analyze All Moves
-                    </Button>
-                </Box>
+                <AnalysisActionButtons
+                    isDirty={analysisConfigIsDirty(currentSettingsIndex)}
+                    disabled={
+                        settingsBoard.gameData === null || settingsBoard.loading
+                    }
+                    disabledReason={
+                        settingsBoard.gameData === null
+                            ? "Load a game on this board to analyze it."
+                            : undefined
+                    }
+                    onReset={() =>
+                        onResetAnalysisSettings(currentSettingsIndex)
+                    }
+                    onSave={() => onSaveAnalysisSettings(currentSettingsIndex)}
+                    onGenerateWinrate={() =>
+                        void onGenerateWinrate(currentSettingsIndex)
+                    }
+                    onAnalyzeCurrentMove={() =>
+                        void onAnalyzeCurrentMove(currentSettingsIndex)
+                    }
+                    onAnalyzeAllMoves={() =>
+                        void onAnalyzeAllMoves(currentSettingsIndex)
+                    }
+                />
             </SwipeableDrawer>
 
             <ConfirmDialog
