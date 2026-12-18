@@ -1,11 +1,10 @@
+import AnalysisActionButtons from "@/components/board/AnalysisActionButtons";
 import Controls from "@/components/board/Controls";
-import WinRate from "@/components/board/WinRate";
+import WinRate, { type WinRateSeries } from "@/components/board/WinRate";
 import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
 import type { AiViewSettings, AnalysisConfig } from "@/types/game";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import Grow from "@mui/material/Grow";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Tab from "@mui/material/Tab";
@@ -38,8 +37,8 @@ type CompareSidebarProps = {
     currentMoveIndex: number | null;
     onMoveChange: (amount: number) => void;
     onPassMove: () => void;
-    /* Win rate for the active lane */
-    winrateData: ({ black: number; white: number } | null)[];
+    /* Win rate of every lane, one line each */
+    winrateSeries: WinRateSeries[];
     setCurrentMoveIndex: (move: number) => void;
     aiView: AiViewSettings;
     onAiViewChange: (updates: Partial<AiViewSettings>) => void;
@@ -65,7 +64,7 @@ const CompareSidebar = ({
     currentMoveIndex,
     onMoveChange,
     onPassMove,
-    winrateData,
+    winrateSeries,
     setCurrentMoveIndex,
     aiView,
     onAiViewChange,
@@ -105,7 +104,8 @@ const CompareSidebar = ({
                     }}
                 >
                     <WinRate
-                        data={winrateData}
+                        data={null}
+                        series={winrateSeries}
                         setMove={setCurrentMoveIndex}
                         currentMove={currentMoveIndex ?? 0}
                     />
@@ -190,7 +190,7 @@ const CompareSidebar = ({
                 }}
             >
                 <Typography variant="subtitle1" fontWeight={500}>
-                    Analysis Settings
+                    Analysis settings
                 </Typography>
             </Box>
 
@@ -213,52 +213,15 @@ const CompareSidebar = ({
             </Box>
 
             {/* 6. Action buttons */}
-            <Box
-                sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 2,
-                    p: 2,
-                    borderTop: 1,
-                    borderColor: "divider",
-                    flexShrink: 0,
-                }}
+            <AnalysisActionButtons
+                isDirty={!!active?.isDirty}
+                disabled={!!buttonsDisabled}
+                onReset={() => onResetAnalysisSettings(activeLaneIndex)}
+                onSave={() => onSaveAnalysisSettings(activeLaneIndex)}
+                onGenerateWinrate={onGenerateWinrate}
+                onAnalyzeCurrentMove={onAnalyzeCurrentMove}
+                onAnalyzeAllMoves={onAnalyzeAllMoves}
             >
-                {active?.isDirty && (
-                    <Box sx={{ display: "flex", gap: 1 }}>
-                        <Grow in={true} timeout="auto">
-                            <Button
-                                variant="outlined"
-                                color="error"
-                                onClick={() =>
-                                    onResetAnalysisSettings(activeLaneIndex)
-                                }
-                                fullWidth
-                                sx={{
-                                    "&:hover": {
-                                        backgroundColor:
-                                            "rgba(211, 47, 47, 0.08)",
-                                        borderColor: "#d32f2f",
-                                    },
-                                }}
-                            >
-                                Reset
-                            </Button>
-                        </Grow>
-                        <Grow in={true} timeout="auto">
-                            <Button
-                                variant="contained"
-                                onClick={() =>
-                                    onSaveAnalysisSettings(activeLaneIndex)
-                                }
-                                fullWidth
-                            >
-                                Save
-                            </Button>
-                        </Grow>
-                    </Box>
-                )}
-
                 <FormControlLabel
                     control={
                         <Switch
@@ -273,32 +236,7 @@ const CompareSidebar = ({
                     }
                     sx={{ alignSelf: "flex-start", m: 0 }}
                 />
-
-                <Button
-                    variant="contained"
-                    onClick={onGenerateWinrate}
-                    disabled={buttonsDisabled}
-                    fullWidth
-                >
-                    Generate Winrate
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={onAnalyzeCurrentMove}
-                    disabled={buttonsDisabled}
-                    fullWidth
-                >
-                    Analyze Current Move
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={onAnalyzeAllMoves}
-                    disabled={buttonsDisabled}
-                    fullWidth
-                >
-                    Analyze All Moves
-                </Button>
-            </Box>
+            </AnalysisActionButtons>
         </>
     );
 };

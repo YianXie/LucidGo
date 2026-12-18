@@ -19,8 +19,16 @@ const Footer = () => {
             }}
         >
             <Typography>
-                Created by Ian Xie | &copy; {new Date().getFullYear()} All
-                rights reserved |{" "}
+                Created by Ian Xie | Open source under the{" "}
+                <Link
+                    href="https://github.com/YianXie/LucidGo/blob/main/LICENSE"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    sx={{ color: "primary.dark", fontWeight: 500 }}
+                >
+                    MIT License
+                </Link>{" "}
+                |{" "}
                 <Link
                     href="https://github.com/YianXie/LucidGo"
                     target="_blank"

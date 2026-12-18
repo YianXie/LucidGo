@@ -1,150 +1,115 @@
 # How to Use
 
-## Uploading a game
+LucidGo's pages are in the navigation bar on the left (behind the menu button at the top on a phone):
 
-1. Navigate to the **Demo** page.
-2. Click the upload area and select an SGF file, or click **View a Sample** to try a built-in game.
-3. The board will appear with the game loaded at move 0.
+- **Analyze**: load games on one or more boards, review and analyze them, and play against the AI.
+- **Self-play**: watch two AI configurations play each other.
+- **Saved games**: the games you have saved, with their analysis.
+- **Settings**: your default analysis settings and general preferences.
+- **Docs**: this documentation.
 
-## Play live-game against a trained AI
+## Loading a game
 
-1. Navigate to the **Demo** page.
-2. Click play against AI
-3. The board will appear with hover for each move
+1. Open the **Analyze** page.
+2. Drop an SGF file on the board, click it to choose a file, or click **View a sample** to load a built-in game.
+3. The board opens at the start of the game. Its name, players, komi and result appear above the board.
 
-## Navigating moves
+Only 19x19 games are supported.
 
-Use the slider below the board to jump to any move. The move counter and board state update as you drag.
+## Moving through a game
 
-The fast-forward buttons step through the game 5 moves at a time.
+- Use the buttons under the board to go back or forward one move, five moves, or to the start or end.
+- On a keyboard, **←** and **→** move one move, **Shift+←/→** five moves, and **Home**/**End** jump to the start or end. With several boards, the keys move the board you last clicked.
+- Click a point on the win rate graph to jump to that move.
 
-## Requesting analysis
+## Trying variations
 
-Click **Analyze** to send the current position to LucidTree. The result shows:
+Click an empty point on the board to try a move there. The board numbers your moves and hides the analysis while you explore. Right-click takes back your last variation move. Press **Esc** or click **Back to the game** to return. Variations never change the game itself.
 
-- **Top moves**: The AI's ranked candidate moves, overlaid on the board.
-- **Win rate**: The estimated probability of winning from the current position.
-- **Policy**: The raw probability distribution across the board (how likely the AI considers each intersection as a candidate move).
+## Analyzing
 
-What's included in the result depends on your output settings — see the [Output](#output) section below.
+Each board has an **Analysis settings** panel (the side panel on a computer, the settings button on a phone) with three buttons:
 
-## Multiple boards
+- **Analyze this position** runs a full analysis of the current move. The top moves appear on the board and in the top-moves table below it.
+- **Analyze all moves** analyzes every position in the game, one by one. You can cancel it from the board. When it finishes on a saved game, the analysis is saved with it.
+- **Quick win rate** draws the win rate graph for the whole game from one network pass per move. It is much faster than Analyze all moves but has no top moves.
 
-You can open several games at the same time. Click **Add Board** to create a new one. Each board has its own analysis config, game data, and current position.
+If you changed a setting in the panel, the buttons use your changes. **Save settings** keeps them for this board and **Discard changes** reverts them.
 
-To remove a board, click the delete icon next to it.
+### Reading the results
+
+- **Top moves** are drawn on the board with their win rates. Hover a move, or a row of the top-moves table, to see the line the AI expects to follow (the **Follow-up lines** output setting).
+- The **top-moves table** lists each candidate's win rate, score lead (KataGo), visits and policy.
+- The **win rate graph** shows Black's win rate after each analyzed move on a 0–100% scale.
+- With KataGo, the board can shade **territory**. Toggle it, the recommended moves and the graph from the **AI analysis tools** button under the board.
+
+## Playing against the AI
+
+1. On an empty board, choose **Black** or **White** under "Play the AI as".
+2. Click a point to play. The AI answers with the board's analysis settings.
+3. Use **Undo** to take back your last move, **Pass** to pass, or **Resign**. Two passes in a row end the game.
+
+When the game ends, the board becomes an ordinary game you can review, analyze and save.
+
+## Several boards and comparing them
+
+- **Add board** opens another board. Each board has its own game, position and settings.
+- **Duplicate board** (the copy icon on a board) opens the same game on a new board, so you can analyze it with different settings.
+- To compare boards, tick **Select for comparison** on two to five boards with the same game, then click **Compare**. The Compare page overlays their top moves and win rate graphs in different colours.
+
+## Saving games
+
+Click the save icon on a board to keep the game, and its analysis, in **Saved games**. With **Save new games automatically** turned on in Settings, a game is saved when Analyze all moves finishes on it.
+
+On the **Saved games** page you can search, sort, open, rename, download as SGF, or delete games.
+
+## Self-play
+
+On the **Self-play** page, pick an engine, model and algorithm for Black and for White, the rules and komi, then click **Start**. You can pause, step one move at a time, and set the delay between moves and a move limit. When paused or finished, **Save game**, **Download SGF** or **Open in Analyze**.
 
 ## Analysis settings
 
-The sidebar on the Demo page (and the default config under **Settings → Default Analysis Configuration**) controls how LucidTree runs its analysis.
-
-Settings are grouped into four sections: General, algorithm-specific, and Output.
-
----
+The same settings appear in each board's panel and, as the defaults for new boards, under **Settings → Default analysis settings**. Hover the info icon next to any setting for a short explanation. They are grouped in three sections.
 
 ### General
 
-These settings apply regardless of which algorithm you choose.
+**Engine**
+Which engine analyzes. v1, v2 and v3 are versions of LucidTree's own neural network; **Default** follows LucidTree's main model. **KataGo** is a much stronger open-source engine that LucidTree runs for you when it is installed on your computer; it also reports the score lead and territory.
 
 **Algorithm**
-Selects which analysis algorithm to use:
 
-- **Neural Network** — Runs a single forward pass through LucidTree's trained neural network. It's the fastest option and gives you win rate estimates and policy probabilities directly. Good for most game reviews.
-- **Monte Carlo Tree Search (MCTS)** — Builds a search tree by running many simulated game continuations, guided by the neural network. Stronger than a bare network pass but takes longer. Simulation count is tunable.
-- **MiniMax** — A classic depth-limited tree search with optional alpha-beta pruning. Much weaker than the neural network on a 19x19 board, but included for educational purposes.
+- **Neural Network**: one pass of the network. Instant, and good for quick reviews.
+- **Monte Carlo Tree Search (MCTS)**: the network guides a search through many continuations. Stronger, but slower.
+- **MiniMax**: a shallow, classic depth-limited search. Much weaker on 19x19; included for comparison.
+
+With KataGo the choices are **KataGo Search** and **KataGo Raw Network**.
+
+**Simulations / Max visits / Depth**
+How hard the search works: MCTS simulations (default 500), KataGo visits, or MiniMax depth (1–3 half-moves). More is stronger and slower.
 
 **Rules**
-Determines how territory and scoring are calculated. Match this to the ruleset your game was actually played under.
-
-- **Japanese** — Territory scoring. Dead stones inside territory are counted, dame are not.
-- **Chinese** — Area scoring. Counts living stones and enclosed territory together.
+Japanese (territory scoring) or Chinese (area scoring). Match the game you are reviewing.
 
 **Komi**
-The point compensation given to White at the start of the game. 6.5 is standard for 19x19 under most rulesets. If your SGF file includes a komi value, you may want to set this to match.
+Points White receives for moving second. 6.5 (Japanese) and 7.5 (Chinese) are usual.
 
-**Max Time (ms)**
-Sets a time limit (in milliseconds) on how long the engine can spend per analysis request. `0` means no time limit — the engine runs until it finishes all planned simulations. Set a value like `500` or `1000` if you want faster responses at the cost of some accuracy.
-
-**Temperature**
-Controls how much randomness is applied when selecting moves. `0` means the AI always picks the highest-scoring option deterministically. Values above 0 introduce stochasticity — useful if you want to see varied candidate moves rather than always the same top choice.
-
-**Seed**
-Random seed for the analysis. Leave it empty to get a different result each run. Set a fixed integer to make results reproducible.
-
----
-
-### Neural Network
-
-These settings appear when **Algorithm** is set to Neural Network.
-
-**Policy Softmax Temperature**
-Adjusts the sharpness of the policy output before it's returned. Lower values (closer to 0) concentrate probability on the top moves; higher values spread it more evenly. `0.2` is the default — it makes the displayed policy easier to read without completely flattening it.
-
----
-
-### Monte Carlo Tree Search
-
-These settings appear when **Algorithm** is set to Monte Carlo Tree Search.
-
-**Num Simulations**
-How many MCTS simulations to run. Each simulation traverses the search tree, expands a node, and backs up the result. More simulations → stronger analysis, but it takes longer. Default is 500; range is 100–5000.
-
-**C-PUCT**
-The exploration constant in the PUCT formula. It balances how much MCTS prefers moves with high visit counts (exploitation) vs. moves with promising but underexplored priors (exploration). A higher value pushes the search to explore more broadly. Default is 1.5.
-
-**Dirichlet Alpha**
-Concentration parameter for the Dirichlet noise added to the root node's prior probabilities. Smaller values (e.g. 0.03) focus the noise on a few moves; larger values spread it across more. Set to `0` to disable root noise entirely. Noise is typically used during training to encourage exploration — during analysis you can leave it at `0`.
-
-**Dirichlet Epsilon**
-How much weight the Dirichlet noise contributes relative to the neural network's prior. `0` means no noise; `0.25` is common during training. For pure analysis, keep this at `0` unless you specifically want to inject randomness.
-
-**Value Weight**
-Scales the contribution of the neural network's value estimate to each node's score during backup. Default `1.0`. Lower values reduce how much the network's value head influences the search.
-
-**Policy Weight**
-Scales how much the neural network's policy prior influences which nodes MCTS selects for exploration. Default `1.0`. Lowering it makes the search less guided by the policy.
-
-**Select By**
-Determines how MCTS picks the final best move after all simulations are complete.
-
-- **Visit Count** — Picks the move that was visited most often. More robust and less susceptible to outlier evaluations. Recommended.
-- **Value** — Picks the move with the highest average Q-value (average backed-up value). Can prefer sharp tactical lines over solid positional moves.
-
----
-
-### MiniMax
-
-These settings appear when **Algorithm** is set to MiniMax.
-
-**Depth**
-How many half-moves (plies) the minimax search looks ahead. Each extra ply multiplies the search space, so keep this low (2–3) unless you're prepared to wait. On a 19x19 board, MiniMax without the neural network is quite weak — treat this as an educational comparison more than a practical analysis tool.
-
-**Use Alpha Beta**
-Enables alpha-beta pruning, which skips evaluating branches that can't possibly affect the final decision. This significantly reduces the number of nodes evaluated without changing the result. Leave this on.
-
----
+**Max time**
+The longest one position may take. The search stops early when time runs out. **No limit** lets it finish.
 
 ### Output
 
-These settings control what data gets included in the analysis response.
+- **Top moves**: how many candidate moves to show (1–10, default 5).
+- **Win rate**, **Policy**, **Visits**: which numbers to show for each top move. Visits appear only for searches.
+- **Territory** (KataGo): estimate who owns each point.
+- **Follow-up lines** and **Line length**: show the expected continuation after each top move, and how long it is.
 
-**Include Top Moves**
-How many candidate moves to return, ranked by the algorithm's scoring. Default is 5. Set to 1 if you just want the best move; set higher (up to 10) if you want a broader view of the AI's options.
+### Advanced
 
-**Include Policy**
-Whether to include the neural network's raw policy probability for each top move. Useful for understanding how the network's prior compares to the MCTS-refined ranking.
-
-**Include Win Rate**
-Whether to include the estimated win probability for each top move. Turn this off if you only care about move ordering and want a lighter response.
-
-**Include Visits**
-Whether to include the MCTS visit count for each top move. Only meaningful when using the MCTS algorithm — the visit count shows how much time MCTS spent investigating each candidate.
-
----
+Search tuning for experts: C-PUCT, Dirichlet noise, value and policy weights and how MCTS picks its final move (MCTS); alpha-beta pruning (MiniMax); wide root noise (KataGo). Also **Temperature**, which scales the policy numbers (and, when playing the AI, how varied its moves are), and **Seed**, which makes random choices repeatable. The defaults are right for analysis.
 
 ## Tips
 
-- **Start from large win rate swings.** The win rate chart makes it easy to spot the critical moments in a game. Jump to the move just before a big swing and analyze there.
-- **Compare policy vs. MCTS.** The neural network's policy shows its immediate intuition; MCTS refines that through simulation. If they disagree on the best move, that position is worth studying.
-- **Use lower simulation counts for quick reviews.** 100–200 simulations is fast and often good enough to see whether your move was in the top candidates. Alternatively, you can also configure the max_time_ms variable.
-- **MiniMax is weak on 19x19.** Its evaluation is heuristic and won't keep up with the neural network. Use it to compare algorithm behavior, not for serious game review.
+- **Start from large win rate swings.** Run **Quick win rate**, find the big drops in the graph, and analyze the move before each one.
+- **Compare the policy with the search.** The policy is the network's first instinct; MCTS refines it. When they disagree, the position is worth studying.
+- **Use fewer simulations for quick reviews.** 100–200 simulations, or a short max time, is often enough to see whether your move was among the AI's candidates.
+- **MiniMax is weak on 19x19.** Use it to compare algorithms, not for serious review.

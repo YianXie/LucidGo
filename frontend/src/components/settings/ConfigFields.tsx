@@ -54,6 +54,7 @@ const ConfigTextField = ({
     tooltip,
     error,
     helperText,
+    disabled = false,
 }: {
     label: string;
     value: string | number;
@@ -63,6 +64,7 @@ const ConfigTextField = ({
     tooltip?: string;
     error?: boolean;
     helperText?: string;
+    disabled?: boolean;
 }) => {
     return (
         <Box sx={fieldRowSx}>
@@ -73,6 +75,7 @@ const ConfigTextField = ({
                 value={value}
                 error={error}
                 helperText={helperText}
+                disabled={disabled}
                 slotProps={{
                     htmlInput: inputProps ? { ...inputProps } : undefined,
                 }}
@@ -120,6 +123,7 @@ const ConfigSlider = ({
     step,
     ariaLabel,
     tooltip,
+    formatValue = (v: number) => String(v),
 }: {
     label: string;
     value: number;
@@ -129,6 +133,8 @@ const ConfigSlider = ({
     step: number;
     ariaLabel: string;
     tooltip?: string;
+    /** How a value reads in the end labels and the thumb (e.g. 0 = "No limit"). */
+    formatValue?: (value: number) => string;
 }) => {
     return (
         <Box sx={fieldRowSx}>
@@ -138,7 +144,9 @@ const ConfigSlider = ({
                 spacing={2}
                 sx={{ flex: 1, minWidth: 0, alignItems: "center" }}
             >
-                <Typography variant="body1">{min}</Typography>
+                <Typography variant="body2" sx={{ whiteSpace: "nowrap" }}>
+                    {formatValue(min)}
+                </Typography>
                 <Slider
                     value={value}
                     onChange={(_, v) => onChange(v as number)}
@@ -146,9 +154,13 @@ const ConfigSlider = ({
                     max={max}
                     step={step}
                     valueLabelDisplay="auto"
+                    valueLabelFormat={formatValue}
+                    getAriaValueText={formatValue}
                     aria-label={ariaLabel}
                 />
-                <Typography variant="body1">{max}</Typography>
+                <Typography variant="body2" sx={{ whiteSpace: "nowrap" }}>
+                    {formatValue(max)}
+                </Typography>
             </Stack>
         </Box>
     );
@@ -165,6 +177,7 @@ const ConfigSelect = ({
     id,
     tooltip,
     labelID,
+    disabled = false,
 }: {
     label: string;
     value: string;
@@ -173,6 +186,7 @@ const ConfigSelect = ({
     id?: string;
     tooltip?: string;
     labelID?: string;
+    disabled?: boolean;
 }) => {
     return (
         <Box sx={fieldRowSx}>
@@ -183,6 +197,7 @@ const ConfigSelect = ({
                 onChange={(e) => onChange(e.target.value)}
                 // Shows the label of an option whose value is "".
                 displayEmpty
+                disabled={disabled}
                 id={id}
                 labelId={labelID}
             >
@@ -205,14 +220,19 @@ const ConfigSelect = ({
  */
 const ConfigSection = ({
     title,
+    subtitle,
+    defaultExpanded = false,
     children,
 }: {
     title: string;
+    /** A short line beside the title, e.g. what the section holds. */
+    subtitle?: string;
+    defaultExpanded?: boolean;
     children: React.ReactNode;
 }) => {
     return (
         <Accordion
-            defaultExpanded={false}
+            defaultExpanded={defaultExpanded}
             disableGutters
             elevation={0}
             sx={{
@@ -232,6 +252,15 @@ const ConfigSection = ({
                 <Typography variant="subtitle1" fontWeight={500}>
                     {title}
                 </Typography>
+                {subtitle && (
+                    <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ ml: 1, alignSelf: "center" }}
+                    >
+                        {subtitle}
+                    </Typography>
+                )}
             </AccordionSummary>
             <AccordionDetails sx={{ pt: 0 }}>
                 <Box

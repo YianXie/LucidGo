@@ -128,96 +128,6 @@ const AnalysisConfigFields = ({
         });
     };
 
-    const mctsConfigContent = (
-        <ConfigSection title="Monte Carlo Tree Search">
-            <ConfigSlider
-                label="Num Simulations:"
-                value={analysisConfig.mcts.num_simulations}
-                min={100}
-                max={20000}
-                step={100}
-                tooltip="How many MCTS simulations to run. Each simulation traverses the search tree, expands a node, and backs up the result. More simulations → stronger analysis, but it takes longer. Default is 500; range is 100–20000."
-                ariaLabel="num-simulations"
-                onChange={(v) => patch("mcts", { num_simulations: v })}
-            />
-            <ConfigTextField
-                label="C-PUCT:"
-                type="number"
-                value={analysisConfig.mcts.c_puct}
-                inputProps={{ min: 0.1, max: 5, step: 0.1 }}
-                tooltip="The exploration constant in the PUCT formula. It balances how much MCTS prefers moves with high visit counts (exploitation) vs. moves with promising but underexplored priors (exploration). A higher value pushes the search to explore more broadly. Default is 1.5."
-                onChange={(v) => patch("mcts", { c_puct: Number(v) })}
-            />
-            <ConfigTextField
-                label="Dirichlet Alpha:"
-                type="number"
-                value={analysisConfig.mcts.dirichlet_alpha}
-                inputProps={{ min: 0, max: 0.5, step: 0.01 }}
-                tooltip="Concentration parameter for the Dirichlet noise added to the root node's prior probabilities. Smaller values (e.g. 0.03) focus the noise on a few moves; larger values spread it across more. Set to `0` to disable root noise entirely. Noise is typically used during training to encourage exploration — during analysis you can leave it at `0`."
-                onChange={(v) => patch("mcts", { dirichlet_alpha: Number(v) })}
-            />
-            <ConfigTextField
-                label="Dirichlet Epsilon:"
-                type="number"
-                value={analysisConfig.mcts.dirichlet_epsilon}
-                inputProps={{ min: 0, max: 1, step: 0.1 }}
-                tooltip="How much weight the Dirichlet noise contributes relative to the neural network's prior. `0` means no noise; `0.25` is common during training. For pure analysis, keep this at `0` unless you specifically want to inject randomness."
-                onChange={(v) =>
-                    patch("mcts", { dirichlet_epsilon: Number(v) })
-                }
-            />
-            <ConfigTextField
-                label="Value Weight:"
-                type="number"
-                value={analysisConfig.mcts.value_weight}
-                inputProps={{ min: 0, max: 1, step: 0.1 }}
-                tooltip="Scales the contribution of the neural network's value estimate to each node's score during backup. Default `1.0`. Lower values reduce how much the network's value head influences the search."
-                onChange={(v) => patch("mcts", { value_weight: Number(v) })}
-            />
-            <ConfigTextField
-                label="Policy Weight:"
-                type="number"
-                value={analysisConfig.mcts.policy_weight}
-                inputProps={{ min: 0, max: 1, step: 0.1 }}
-                tooltip="Scales how much the neural network's policy prior influences which nodes MCTS selects for exploration. Default `1.0`. Lowering it makes the search less guided by the policy."
-                onChange={(v) => patch("mcts", { policy_weight: Number(v) })}
-            />
-            <ConfigSelect
-                label="Select By:"
-                value={analysisConfig.mcts.select_by}
-                options={[
-                    { value: "visit_count", label: "Visit Count" },
-                    { value: "value", label: "Value" },
-                ]}
-                tooltip="Determines how MCTS picks the final best move after all simulations are complete."
-                onChange={(v) =>
-                    patch("mcts", {
-                        select_by: v as AnalysisConfig["mcts"]["select_by"],
-                    })
-                }
-            />
-        </ConfigSection>
-    );
-
-    const minimaxConfigContent = (
-        <ConfigSection title="MiniMax">
-            <ConfigTextField
-                label="Depth:"
-                type="number"
-                value={analysisConfig.minimax.depth}
-                inputProps={{ min: 1, max: 3, step: 1 }}
-                tooltip="How many half-moves (plies) the minimax search looks ahead, from 1 to 3. Each extra ply multiplies the search space, so keep this low unless you're prepared to wait. On a 19x19 board, MiniMax without the neural network is quite weak — treat this as an educational comparison more than a practical analysis tool."
-                onChange={(v) => patch("minimax", { depth: Number(v) })}
-            />
-            <ConfigCheckbox
-                label="Use Alpha Beta"
-                checked={analysisConfig.minimax.use_alpha_beta}
-                tooltip="Enables alpha-beta pruning, which skips evaluating branches that can't possibly affect the final decision. This significantly reduces the number of nodes evaluated without changing the result. Leave this on."
-                onChange={(v) => patch("minimax", { use_alpha_beta: v })}
-            />
-        </ConfigSection>
-    );
-
     const katago = katagoSettings(analysisConfig);
     const patchKataGo = (fields: Partial<typeof katago>) =>
         setAnalysisConfig({
@@ -225,47 +135,143 @@ const AnalysisConfigFields = ({
             katago: { ...katago, ...fields },
         });
 
-    const katagoConfigContent = (
-        <ConfigSection title="KataGo Search">
+    const algorithm = analysisConfig.general.algorithm;
+    const algorithmSection: keyof AnalysisConfig = usingKataGo
+        ? "katago"
+        : (algorithm as keyof AnalysisConfig);
+    // A page can hide the algorithm's own fields (none does today).
+    const showAlgorithmFields = !hideSection.includes(algorithmSection);
+    const usesSearch = algorithm === "mcts";
+
+    /** The one setting that trades speed for strength, per algorithm. */
+    const strengthField = !showAlgorithmFields ? null : usingKataGo ? (
+        algorithm === "mcts" ? (
             <ConfigSlider
-                label="Max Visits:"
+                label="Max visits"
                 value={katago.max_visits}
                 min={10}
                 max={20000}
                 step={10}
-                tooltip="How many positions KataGo's search visits before answering. More visits give stronger, steadier numbers but take longer. A few hundred is plenty for most reviews; use thousands for close fights. Max Time (General) can stop it sooner."
+                tooltip="How many positions KataGo's search visits before answering. More visits give stronger, steadier numbers but take longer. A few hundred is plenty for most reviews; use thousands for close fights. Max time can stop it sooner."
                 ariaLabel="katago-max-visits"
                 onChange={(v) => patchKataGo({ max_visits: v })}
             />
-            <ConfigTextField
-                label="Wide Root Noise:"
-                type="number"
-                value={katago.wide_root_noise}
-                inputProps={{ min: 0, max: 5, step: 0.01 }}
-                tooltip="Makes KataGo spread its search over more first moves instead of concentrating on its favorite, so you see more alternatives with meaningful numbers. `0` (default) is normal analysis; around `0.04` is a light widening. Results vary between runs when it's on."
-                onChange={(v) => patchKataGo({ wide_root_noise: Number(v) })}
-            />
-        </ConfigSection>
-    );
+        ) : null
+    ) : algorithm === "mcts" ? (
+        <ConfigSlider
+            label="Simulations"
+            value={analysisConfig.mcts.num_simulations}
+            min={100}
+            max={20000}
+            step={100}
+            tooltip="How many MCTS simulations to run. More simulations give stronger analysis but take longer. Default 500."
+            ariaLabel="num-simulations"
+            onChange={(v) => patch("mcts", { num_simulations: v })}
+        />
+    ) : algorithm === "minimax" ? (
+        <ConfigTextField
+            label="Depth"
+            type="number"
+            value={analysisConfig.minimax.depth}
+            inputProps={{ min: 1, max: 3, step: 1 }}
+            tooltip="How many half-moves (plies) the minimax search looks ahead, from 1 to 3. Each extra ply multiplies the work. MiniMax is weak on 19x19: treat it as an educational comparison."
+            onChange={(v) => patch("minimax", { depth: Number(v) })}
+        />
+    ) : null;
 
-    const algorithmContent: Partial<
-        Record<AnalysisConfig["general"]["algorithm"], JSX.Element>
-    > = usingKataGo
-        ? { mcts: katagoConfigContent }
-        : {
-              mcts: mctsConfigContent,
-              minimax: minimaxConfigContent,
-          };
-    const algorithmSection: keyof AnalysisConfig = usingKataGo
-        ? "katago"
-        : (analysisConfig.general.algorithm as keyof AnalysisConfig);
+    /** Search tuning that rarely needs changing, per algorithm. */
+    const advancedAlgorithmFields =
+        !showAlgorithmFields ? null : usingKataGo ? (
+            algorithm === "mcts" ? (
+                <ConfigTextField
+                    label="Wide root noise"
+                    type="number"
+                    value={katago.wide_root_noise}
+                    inputProps={{ min: 0, max: 5, step: 0.01 }}
+                    tooltip="Makes KataGo spread its search over more first moves, so you see more alternatives with meaningful numbers. `0` (default) is normal analysis; around `0.04` is a light widening. Results vary between runs when it's on."
+                    onChange={(v) =>
+                        patchKataGo({ wide_root_noise: Number(v) })
+                    }
+                />
+            ) : null
+        ) : algorithm === "mcts" ? (
+            <>
+                <ConfigTextField
+                    label="C-PUCT"
+                    type="number"
+                    value={analysisConfig.mcts.c_puct}
+                    inputProps={{ min: 0.1, max: 5, step: 0.1 }}
+                    tooltip="The exploration constant in the PUCT formula. Higher values make the search explore more broadly instead of deepening its favorite moves. Default 1.5."
+                    onChange={(v) => patch("mcts", { c_puct: Number(v) })}
+                />
+                <ConfigTextField
+                    label="Dirichlet alpha"
+                    type="number"
+                    value={analysisConfig.mcts.dirichlet_alpha}
+                    inputProps={{ min: 0, max: 0.5, step: 0.01 }}
+                    tooltip="Concentration of the random noise added to the root's priors. Smaller values focus the noise on a few moves. Noise is for training: leave it at `0` for analysis."
+                    onChange={(v) =>
+                        patch("mcts", { dirichlet_alpha: Number(v) })
+                    }
+                />
+                <ConfigTextField
+                    label="Dirichlet epsilon"
+                    type="number"
+                    value={analysisConfig.mcts.dirichlet_epsilon}
+                    inputProps={{ min: 0, max: 1, step: 0.1 }}
+                    tooltip="How much the root noise counts against the network's prior. `0` means no noise; `0.25` is common in training."
+                    onChange={(v) =>
+                        patch("mcts", { dirichlet_epsilon: Number(v) })
+                    }
+                />
+                <ConfigTextField
+                    label="Value weight"
+                    type="number"
+                    value={analysisConfig.mcts.value_weight}
+                    inputProps={{ min: 0, max: 1, step: 0.1 }}
+                    tooltip="Scales the network's value estimate in the search. Default `1.0`."
+                    onChange={(v) => patch("mcts", { value_weight: Number(v) })}
+                />
+                <ConfigTextField
+                    label="Policy weight"
+                    type="number"
+                    value={analysisConfig.mcts.policy_weight}
+                    inputProps={{ min: 0, max: 1, step: 0.1 }}
+                    tooltip="Scales how much the network's policy guides which moves the search explores. Default `1.0`."
+                    onChange={(v) =>
+                        patch("mcts", { policy_weight: Number(v) })
+                    }
+                />
+                <ConfigSelect
+                    label="Select by"
+                    value={analysisConfig.mcts.select_by}
+                    options={[
+                        { value: "visit_count", label: "Visit count" },
+                        { value: "value", label: "Value" },
+                    ]}
+                    tooltip="How the search picks its best move at the end: the most visited move (recommended) or the one with the best average value."
+                    onChange={(v) =>
+                        patch("mcts", {
+                            select_by: v as AnalysisConfig["mcts"]["select_by"],
+                        })
+                    }
+                />
+            </>
+        ) : algorithm === "minimax" ? (
+            <ConfigCheckbox
+                label="Use alpha-beta pruning"
+                checked={analysisConfig.minimax.use_alpha_beta}
+                tooltip="Skips branches that can't change the result. Same answer, much less work: leave it on."
+                onChange={(v) => patch("minimax", { use_alpha_beta: v })}
+            />
+        ) : null;
 
     return (
         <Box sx={{ display: "flex", flexDirection: "column" }}>
             {!hideSection.includes("general") && (
-                <ConfigSection title="General">
+                <ConfigSection title="General" defaultExpanded>
                     <ConfigSelect
-                        label="Engine:"
+                        label="Engine"
                         value={selectedModel}
                         labelID={`${idPrefix}model-label`}
                         id={`${idPrefix}model-select`}
@@ -283,21 +289,22 @@ const AnalysisConfigFields = ({
                         </Typography>
                     )}
                     <ConfigSelect
-                        label="Algorithm:"
-                        value={analysisConfig.general.algorithm}
+                        label="Algorithm"
+                        value={algorithm}
                         labelID={`${idPrefix}algorithm-label`}
                         id={`${idPrefix}algorithm-select`}
                         tooltip={
                             usingKataGo
-                                ? "KataGo Search runs KataGo's own tree search (settings below). KataGo Raw Network ranks moves by KataGo's network alone, with no search: fast, but weaker."
-                                : undefined
+                                ? "KataGo Search runs KataGo's own tree search. KataGo Raw Network ranks moves by KataGo's network alone, with no search: fast, but weaker."
+                                : "Neural Network: one pass of the network, instant. Monte Carlo Tree Search: the network guides a search, stronger but slower. MiniMax: a shallow classic search, for comparison."
                         }
                         options={algorithmOptions}
                         onChange={(v) => patch("general", { algorithm: v })}
                     />
+                    {strengthField}
                     {!hideGeneralFields.includes("rules") && (
                         <ConfigSelect
-                            label="Rules:"
+                            label="Rules"
                             value={analysisConfig.general.rules}
                             labelID={`${idPrefix}rules-label`}
                             id={`${idPrefix}rules-select`}
@@ -311,31 +318,119 @@ const AnalysisConfigFields = ({
                     )}
                     {!hideGeneralFields.includes("komi") && (
                         <ConfigTextField
-                            label="Komi:"
+                            label="Komi"
                             type="number"
                             value={analysisConfig.general.komi}
                             inputProps={{ min: 0.5, max: 10.5, step: 1.0 }}
+                            tooltip="Points White receives for moving second. 6.5 (Japanese) and 7.5 (Chinese) are the usual values; match the game you are reviewing. LucidTree's own network ignores komi except when scoring finished positions; KataGo uses it fully."
                             onChange={(v) =>
                                 patch("general", { komi: Number(v) })
                             }
                         />
                     )}
                     <ConfigSlider
-                        label="Max Time (ms):"
-                        tooltip="Note: 0 means no time limit"
+                        label="Max time"
+                        tooltip="The longest one position may take, in milliseconds. The search stops early when it runs out. No limit lets it finish its simulations or visits."
                         value={analysisConfig.general.max_time_ms}
                         min={0}
                         max={5000}
                         step={100}
                         ariaLabel="max-time-ms"
+                        formatValue={(v) =>
+                            v === 0 ? "No limit" : `${v / 1000} s`
+                        }
                         onChange={(v) => patch("general", { max_time_ms: v })}
                     />
+                </ConfigSection>
+            )}
+            {!hideSection.includes("output") && (
+                <ConfigSection title="Output">
                     <ConfigTextField
-                        label="Temperature:"
+                        label="Top moves"
+                        type="number"
+                        value={analysisConfig.output.include_top_moves}
+                        inputProps={{ min: 1, max: 10, step: 1 }}
+                        tooltip="How many candidate moves to show, from 1 to 10. Default 5."
+                        onChange={(v) =>
+                            patch("output", { include_top_moves: Number(v) })
+                        }
+                    />
+                    <ConfigCheckbox
+                        label="Win rate"
+                        checked={analysisConfig.output.include_winrate}
+                        tooltip="Each top move's estimated win rate, shown on the board and in the top-moves table."
+                        onChange={(v) =>
+                            patch("output", { include_winrate: v })
+                        }
+                    />
+                    <ConfigCheckbox
+                        label="Policy"
+                        checked={analysisConfig.output.include_policy}
+                        tooltip="The network's prior for each top move (the Policy column of the top-moves table): how likely it thought the move was before any search."
+                        onChange={(v) => patch("output", { include_policy: v })}
+                    />
+                    {usesSearch && (
+                        <ConfigCheckbox
+                            label="Visits"
+                            checked={analysisConfig.output.include_visits}
+                            tooltip="How many times the search visited each top move (the Visits column of the top-moves table)."
+                            onChange={(v) =>
+                                patch("output", { include_visits: v })
+                            }
+                        />
+                    )}
+                    {usingKataGo && (
+                        <ConfigCheckbox
+                            label="Territory"
+                            checked={
+                                analysisConfig.output.include_ownership ?? true
+                            }
+                            tooltip="KataGo's estimate of who owns each point, shaded on the board. Turn the shading on or off from the board's AI tools menu."
+                            onChange={(v) =>
+                                patch("output", { include_ownership: v })
+                            }
+                        />
+                    )}
+                    <ConfigCheckbox
+                        label="Follow-up lines"
+                        checked={
+                            analysisConfig.output.include_prediction_graphs
+                        }
+                        tooltip="The expected continuation after each top move, shown when you hover a move on the board or select it in the top-moves table."
+                        onChange={(v) =>
+                            patch("output", { include_prediction_graphs: v })
+                        }
+                    />
+                    {analysisConfig.output.include_prediction_graphs && (
+                        <ConfigSlider
+                            label="Line length"
+                            tooltip="How many moves each follow-up line shows."
+                            value={
+                                analysisConfig.output.prediction_graph_lengths
+                            }
+                            min={1}
+                            max={10}
+                            step={1}
+                            ariaLabel="prediction-graph-lengths"
+                            onChange={(v) =>
+                                patch("output", { prediction_graph_lengths: v })
+                            }
+                        />
+                    )}
+                </ConfigSection>
+            )}
+            {!hideSection.includes("general") && (
+                <ConfigSection
+                    title="Advanced"
+                    subtitle="Search tuning, temperature, seed"
+                >
+                    {advancedAlgorithmFields}
+                    <ConfigTextField
+                        label="Temperature"
                         type="number"
                         value={analysisConfig.general.temperature}
                         inputProps={{ min: 0, max: 1, step: 0.1 }}
-                        tooltip="How randomly the AI picks its move in Play with AI and Self-Play: `0` always plays the best move, higher values sample from the move probabilities (MCTS visits or the network policy), and `1` samples in proportion to them. The seed makes the random picks repeatable. Not used by Minimax or KataGo. In analysis, the suggested moves stay ranked; the temperature only rescales the policy numbers shown."
+                        tooltip="Softmax temperature for the policy numbers LucidTree returns. It never changes which moves are suggested or their order. Lower values concentrate probability on the top moves. `0` and `1` both mean unscaled."
                         onChange={(v) =>
                             patch("general", { temperature: Number(v) })
                         }
@@ -343,7 +438,7 @@ const AnalysisConfigFields = ({
                     {/* KataGo's multithreaded search can't be seeded. */}
                     {!usingKataGo && (
                         <ConfigTextField
-                            label="Seed:"
+                            label="Seed"
                             type="text"
                             value={analysisConfig.general.seed}
                             error={
@@ -360,76 +455,6 @@ const AnalysisConfigFields = ({
                             }
                         />
                     )}
-                </ConfigSection>
-            )}
-            {!hideSection.includes(algorithmSection) &&
-                algorithmContent[analysisConfig.general.algorithm]}
-            {!hideSection.includes("output") && (
-                <ConfigSection title="Output">
-                    <ConfigTextField
-                        label="Include Top Moves:"
-                        type="number"
-                        value={analysisConfig.output.include_top_moves}
-                        inputProps={{ min: 1, max: 10, step: 1 }}
-                        tooltip="How many candidate moves to return, ranked by the algorithm's scoring. Default is 5. Set to 1 if you just want the best move; set higher (up to 10) if you want a broader view of the AI's options."
-                        onChange={(v) =>
-                            patch("output", { include_top_moves: Number(v) })
-                        }
-                    />
-                    <ConfigCheckbox
-                        label="Include Policy"
-                        checked={analysisConfig.output.include_policy}
-                        tooltip="Whether to include the neural network's raw policy probability for each top move. Useful for understanding how the network's prior compares to the MCTS-refined ranking."
-                        onChange={(v) => patch("output", { include_policy: v })}
-                    />
-                    <ConfigCheckbox
-                        label="Include Win Rate"
-                        checked={analysisConfig.output.include_winrate}
-                        tooltip="Whether to include the estimated win probability for each top move. Turn this off if you only care about move ordering and want a lighter response."
-                        onChange={(v) =>
-                            patch("output", { include_winrate: v })
-                        }
-                    />
-                    <ConfigCheckbox
-                        label="Include Visits"
-                        checked={analysisConfig.output.include_visits}
-                        tooltip="Whether to include the MCTS visit count for each top move. Only meaningful when using the MCTS algorithm — the visit count shows how much time MCTS spent investigating each candidate."
-                        onChange={(v) => patch("output", { include_visits: v })}
-                    />
-                    {usingKataGo && (
-                        <ConfigCheckbox
-                            label="Include Territory"
-                            checked={
-                                analysisConfig.output.include_ownership ?? true
-                            }
-                            tooltip="Whether KataGo should estimate who owns each point. The board shades each point toward Black or White by how sure KataGo is; turn the shading on or off from the board's view menu."
-                            onChange={(v) =>
-                                patch("output", { include_ownership: v })
-                            }
-                        />
-                    )}
-                    <ConfigCheckbox
-                        label="Include Prediction Graphs"
-                        checked={
-                            analysisConfig.output.include_prediction_graphs
-                        }
-                        tooltip="Whether to include the prediction graph after each recommended move."
-                        onChange={(v) =>
-                            patch("output", { include_prediction_graphs: v })
-                        }
-                    />
-                    <ConfigSlider
-                        label="Prediction Graph Lengths:"
-                        tooltip="The number of moves to display in the prediction graph"
-                        value={analysisConfig.output.prediction_graph_lengths}
-                        min={1}
-                        max={10}
-                        step={1}
-                        ariaLabel="prediction-graph-lengths"
-                        onChange={(v) =>
-                            patch("output", { prediction_graph_lengths: v })
-                        }
-                    />
                 </ConfigSection>
             )}
         </Box>

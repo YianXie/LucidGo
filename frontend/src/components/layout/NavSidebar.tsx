@@ -8,6 +8,7 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
@@ -53,7 +54,7 @@ const NavSidebar = () => {
     const navItems: NavItem[] = [
         { icon: <HomeIcon />, label: "Home", path: "/" },
         { icon: <BarChartIcon />, label: "Analyze", path: "/analyze" },
-        { icon: <SmartToyIcon />, label: "AI self-play", path: "/self-play" },
+        { icon: <SmartToyIcon />, label: "Self-play", path: "/self-play" },
         { icon: <FolderIcon />, label: "Saved games", path: "/games" },
         { icon: <DescriptionIcon />, label: "Docs", path: "/docs" },
     ];
@@ -71,26 +72,65 @@ const NavSidebar = () => {
             ? location.pathname === "/"
             : location.pathname.startsWith(path);
 
-    const renderDesktopItem = (item: NavItem) => (
-        <Tooltip key={item.path} title={item.label} placement="right" arrow>
-            <IconButton
-                size="medium"
-                onClick={() => navigate(item.path)}
-                aria-label={item.label}
-                aria-current={isActive(item.path) ? "page" : undefined}
+    // A rail item: the icon with its label underneath, so the pages can be
+    // told apart without hovering.
+    const renderRailButton = ({
+        key,
+        icon,
+        label,
+        active = false,
+        onClick,
+    }: {
+        key: string;
+        icon: ReactNode;
+        label: string;
+        active?: boolean;
+        onClick: () => void;
+    }) => (
+        <ButtonBase
+            key={key}
+            onClick={onClick}
+            aria-current={active ? "page" : undefined}
+            sx={{
+                width: 72,
+                py: 0.75,
+                borderRadius: 2,
+                flexDirection: "column",
+                gap: 0.25,
+                color: active ? "primary.main" : "text.secondary",
+                bgcolor: active
+                    ? (t) => alpha(t.palette.primary.main, 0.12)
+                    : undefined,
+                "&:hover": {
+                    bgcolor: (t) =>
+                        alpha(t.palette.primary.main, active ? 0.18 : 0.06),
+                    color: active ? "primary.main" : "text.primary",
+                },
+                ...focusRing,
+            }}
+        >
+            {icon}
+            <Typography
+                variant="caption"
                 sx={{
-                    borderRadius: "50%",
-                    color: isActive(item.path) ? "primary.main" : undefined,
-                    bgcolor: isActive(item.path)
-                        ? (t) => alpha(t.palette.primary.main, 0.12)
-                        : undefined,
-                    ...focusRing,
+                    lineHeight: 1.2,
+                    fontWeight: active ? 600 : 400,
+                    textAlign: "center",
                 }}
             >
-                {item.icon}
-            </IconButton>
-        </Tooltip>
+                {label}
+            </Typography>
+        </ButtonBase>
     );
+
+    const renderDesktopItem = (item: NavItem) =>
+        renderRailButton({
+            key: item.path,
+            icon: item.icon,
+            label: item.label,
+            active: isActive(item.path),
+            onClick: () => navigate(item.path),
+        });
 
     if (!isMobile) {
         return (
@@ -108,28 +148,56 @@ const NavSidebar = () => {
                     alignItems: "center",
                     boxShadow: 1,
                     py: 1.5,
-                    px: 0.5,
+                    px: 0.75,
                     gap: 0.5,
+                    overflowY: "auto",
                     height: "100vh",
                     position: "sticky",
                     top: 0,
                     zIndex: (t) => t.zIndex.drawer,
                 }}
             >
+                <ButtonBase
+                    onClick={() => navigate("/")}
+                    aria-label="LucidGo home"
+                    sx={{
+                        flexDirection: "column",
+                        borderRadius: 2,
+                        p: 0.5,
+                        mb: 1,
+                        ...focusRing,
+                    }}
+                >
+                    <img
+                        src={logo}
+                        alt=""
+                        draggable={false}
+                        style={{ height: 36, width: 36 }}
+                    />
+                    <Typography
+                        variant="caption"
+                        sx={{ fontWeight: 600, letterSpacing: 0.3 }}
+                    >
+                        LucidGo
+                    </Typography>
+                </ButtonBase>
+
                 {navItems.map(renderDesktopItem)}
 
                 <Box sx={{ flex: 1 }} />
 
                 {bottomItems.map(renderDesktopItem)}
-                <Tooltip title="Feedback form" placement="right" arrow>
-                    <IconButton
-                        size="medium"
-                        onClick={openFeedbackForm}
-                        aria-label="Feedback form"
-                        sx={{ borderRadius: "50%", ...focusRing }}
-                    >
-                        <FeedbackIcon />
-                    </IconButton>
+                <Tooltip
+                    title="Opens a feedback form in a new tab"
+                    placement="right"
+                    arrow
+                >
+                    {renderRailButton({
+                        key: "feedback",
+                        icon: <FeedbackIcon />,
+                        label: "Feedback",
+                        onClick: openFeedbackForm,
+                    })}
                 </Tooltip>
             </Box>
         );

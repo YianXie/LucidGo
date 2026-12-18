@@ -1,9 +1,6 @@
-import Sidebar from "@/components/common/Sidebar";
-import SidebarLayout from "@/components/common/SidebarLayout";
-import SidebarLink from "@/components/common/SidebarLink";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
 import GeneralSettingsFields from "@/components/settings/GeneralSettingsFields";
-import SettingsSaveResetButtons from "@/components/settings/SettingsSaveResetButtons";
 import { DEFAULT_USER_SETTINGS, USER_SETTINGS_URL } from "@/constants";
 import type {
     AnalysisConfig,
@@ -13,23 +10,65 @@ import type {
 import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { getErrorMessage } from "@/utils/errorFormatting";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Container from "@mui/material/Container";
+import Paper from "@mui/material/Paper";
+import Slide from "@mui/material/Slide";
+import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useEffect, useRef, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 
 import api from "../api";
 import { useSettings } from "../contexts/SettingsContext";
 import usePageTitle from "../hooks/usePageTitle";
 
+/** Old links (/settings/<id>) scroll to the section with that id. */
+const GENERAL_ID = "general-settings";
+const ANALYSIS_ID = "analysis-config";
+
+const Section = ({
+    id,
+    title,
+    description,
+    children,
+}: {
+    id: string;
+    title: string;
+    description: string;
+    children: ReactNode;
+}) => (
+    <Paper
+        component="section"
+        id={id}
+        aria-labelledby={`${id}-title`}
+        variant="outlined"
+        sx={{ p: { xs: 2, sm: 3 }, scrollMarginTop: 16 }}
+    >
+        <Typography
+            id={`${id}-title`}
+            variant="h5"
+            component="h2"
+            fontWeight={600}
+        >
+            {title}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {description}
+        </Typography>
+        {children}
+    </Paper>
+);
+
 const Settings = () => {
     usePageTitle("Settings");
 
     const { userSettings, setUserSettings } = useSettings();
     const { id } = useParams();
-    const location = useLocation();
 
-    const [loading, setLoading] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [confirmReset, setConfirmReset] = useState(false);
 
     const [draftGeneralSettings, setDraftGeneralSettings] =
         useState<GeneralSettings>(userSettings.general_settings);
@@ -55,154 +94,160 @@ const Settings = () => {
         );
     }, [userSettings]);
 
-    const generalSettingsDirty =
+    useEffect(() => {
+        if (id) document.getElementById(id)?.scrollIntoView();
+    }, [id]);
+
+    const dirty =
         JSON.stringify(draftGeneralSettings) !==
-        JSON.stringify(userSettings.general_settings);
-    const analysisConfigDirty =
+            JSON.stringify(userSettings.general_settings) ||
         JSON.stringify(draftAnalysisConfig) !==
-        JSON.stringify(userSettings.analysis_config);
+            JSON.stringify(userSettings.analysis_config);
 
-    const handleSaveGeneralSettings = async (override?: GeneralSettings) => {
-        setLoading("general");
-        const generalSettings = override ?? draftGeneralSettings;
-        const newSettings: UserSettings = {
-            general_settings: generalSettings,
-            analysis_config: userSettings.analysis_config,
+    // Closing or reloading the tab with unsaved edits asks first.
+    useEffect(() => {
+        if (!dirty) return;
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+        };
+        window.addEventListener("beforeunload", onBeforeUnload);
+        return () => window.removeEventListener("beforeunload", onBeforeUnload);
+    }, [dirty]);
+
+    const save = async (settings: UserSettings, message: string) => {
+        setSaving(true);
+        const next: UserSettings = {
+            general_settings: settings.general_settings,
+            analysis_config: sanitizeAnalysisConfig(settings.analysis_config),
         };
         try {
-            await api.put(USER_SETTINGS_URL, newSettings);
-            setUserSettings(newSettings);
-            if (override !== undefined) setDraftGeneralSettings(override);
-            toast.success("General settings saved.");
+            await api.put(USER_SETTINGS_URL, next);
+            setUserSettings(next);
+            setDraftGeneralSettings(next.general_settings);
+            setDraftAnalysisConfig(next.analysis_config);
+            toast.success(message);
         } catch (err) {
-            toast.error(getErrorMessage(err));
+            toast.error(`Couldn't save the settings: ${getErrorMessage(err)}`);
         } finally {
-            setLoading(null);
+            setSaving(false);
         }
     };
 
-    const handleSaveAnalysisConfig = async (override?: AnalysisConfig) => {
-        setLoading("config");
-        const analysisConfig = sanitizeAnalysisConfig(
-            override ?? draftAnalysisConfig
-        );
-        const newSettings: UserSettings = {
-            general_settings: userSettings.general_settings,
-            analysis_config: analysisConfig,
-        };
-        try {
-            await api.put(USER_SETTINGS_URL, newSettings);
-            setUserSettings(newSettings);
-            setDraftAnalysisConfig(analysisConfig);
-            toast.success("Analysis configuration saved.");
-        } catch (err) {
-            toast.error(getErrorMessage(err));
-        } finally {
-            setLoading(null);
-        }
+    const discard = () => {
+        setDraftGeneralSettings(userSettings.general_settings);
+        setDraftAnalysisConfig(userSettings.analysis_config);
     };
-
-    const handleResetGeneralSettings = async () => {
-        if (
-            !window.confirm(
-                "Are you sure you want to reset your general settings? This action cannot be undone."
-            )
-        )
-            return;
-        await handleSaveGeneralSettings(DEFAULT_USER_SETTINGS.general_settings);
-    };
-
-    const handleResetAnalysisConfig = async () => {
-        if (
-            !window.confirm(
-                "Are you sure you want to reset the analysis configuration? This action cannot be undone."
-            )
-        )
-            return;
-        await handleSaveAnalysisConfig(DEFAULT_USER_SETTINGS.analysis_config);
-    };
-
-    const generalSettingsContent = (
-        <Box sx={{ my: 2 }}>
-            <GeneralSettingsFields
-                generalSettings={draftGeneralSettings}
-                setGeneralSettings={setDraftGeneralSettings}
-            />
-            <Typography>More settings are coming...</Typography>
-            <SettingsSaveResetButtons
-                onSave={() => void handleSaveGeneralSettings()}
-                onReset={() => void handleResetGeneralSettings()}
-                saveDisabled={loading !== null || !generalSettingsDirty}
-                resetDisabled={loading !== null}
-            />
-        </Box>
-    );
-
-    const analysisConfigContent = (
-        <Box sx={{ my: 2 }}>
-            <AnalysisConfigFields
-                analysisConfig={draftAnalysisConfig}
-                setAnalysisConfig={setDraftAnalysisConfig}
-            />
-            <SettingsSaveResetButtons
-                onSave={() => void handleSaveAnalysisConfig()}
-                onReset={() => void handleResetAnalysisConfig()}
-                saveDisabled={loading !== null || !analysisConfigDirty}
-                resetDisabled={loading !== null}
-            />
-        </Box>
-    );
-
-    const pages = [
-        {
-            id: "general-settings",
-            title: "General Settings",
-            content: generalSettingsContent,
-        },
-        {
-            id: "analysis-config",
-            title: "Default Analysis Configuration",
-            content: analysisConfigContent,
-        },
-    ];
-
-    const sidebarContent = (
-        <Sidebar title="Settings">
-            {pages.map((page) => (
-                <SidebarLink
-                    key={page.id}
-                    to={`/settings/${page.id}`}
-                    isActive={location.pathname === `/settings/${page.id}`}
-                >
-                    {page.title}
-                </SidebarLink>
-            ))}
-        </Sidebar>
-    );
-
-    const selectedPage = pages.find((page) => page.id === id);
 
     return (
-        <SidebarLayout
-            sidebar={sidebarContent}
-            hasContent={!!selectedPage}
-            welcomeTitle="Welcome to the settings page"
-            welcomeSubtitle="Click on a settings to read it."
-        >
-            {selectedPage && (
-                <Box>
-                    <Typography
-                        variant="h3"
-                        component="h1"
-                        fontWeight={600}
-                        gutterBottom
+        <Container maxWidth="md" sx={{ py: 4, pb: dirty ? 12 : 4 }}>
+            <Typography variant="h4" component="h1" fontWeight={600}>
+                Settings
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                Stored on this computer, in LucidGo&apos;s local database.
+            </Typography>
+
+            <Stack spacing={3}>
+                <Section
+                    id={GENERAL_ID}
+                    title="General"
+                    description="How LucidGo behaves."
+                >
+                    <GeneralSettingsFields
+                        generalSettings={draftGeneralSettings}
+                        setGeneralSettings={setDraftGeneralSettings}
+                    />
+                </Section>
+
+                <Section
+                    id={ANALYSIS_ID}
+                    title="Default analysis settings"
+                    description="Every new board starts with these. Boards that are already open keep their own settings, which you change in the panel beside each board."
+                >
+                    <AnalysisConfigFields
+                        analysisConfig={draftAnalysisConfig}
+                        setAnalysisConfig={setDraftAnalysisConfig}
+                    />
+                    <Button
+                        color="error"
+                        sx={{ mt: 2, textTransform: "none" }}
+                        onClick={() => setConfirmReset(true)}
+                        disabled={saving}
                     >
-                        {selectedPage.title}
-                    </Typography>
-                    {selectedPage.content}
-                </Box>
-            )}
-        </SidebarLayout>
+                        Reset analysis settings to the defaults
+                    </Button>
+                </Section>
+            </Stack>
+
+            <Slide direction="up" in={dirty} mountOnEnter unmountOnExit>
+                <Paper
+                    elevation={8}
+                    role="region"
+                    aria-label="Unsaved changes"
+                    sx={{
+                        position: "fixed",
+                        bottom: 16,
+                        left: "50%",
+                        transform: "translateX(-50%)",
+                        width: "min(640px, calc(100% - 32px))",
+                        px: 2,
+                        py: 1.5,
+                        zIndex: (theme) => theme.zIndex.snackbar,
+                    }}
+                >
+                    <Stack
+                        direction="row"
+                        alignItems="center"
+                        spacing={1}
+                        sx={{ "& .MuiButton-root": { textTransform: "none" } }}
+                    >
+                        <Typography variant="body2" sx={{ flex: 1 }}>
+                            You have unsaved changes.
+                        </Typography>
+                        <Button onClick={discard} disabled={saving}>
+                            Discard
+                        </Button>
+                        <Button
+                            variant="contained"
+                            disabled={saving}
+                            onClick={() =>
+                                void save(
+                                    {
+                                        general_settings: draftGeneralSettings,
+                                        analysis_config: draftAnalysisConfig,
+                                    },
+                                    "Settings saved"
+                                )
+                            }
+                        >
+                            Save
+                        </Button>
+                    </Stack>
+                </Paper>
+            </Slide>
+
+            <ConfirmDialog
+                open={confirmReset}
+                title="Reset the default analysis settings?"
+                confirmLabel="Reset"
+                onCancel={() => setConfirmReset(false)}
+                onConfirm={() => {
+                    setConfirmReset(false);
+                    void save(
+                        {
+                            general_settings: userSettings.general_settings,
+                            analysis_config:
+                                DEFAULT_USER_SETTINGS.analysis_config,
+                        },
+                        "Analysis settings reset to the defaults"
+                    );
+                }}
+            >
+                New boards will start with LucidGo&apos;s defaults. Boards that
+                are already open are not changed.
+            </ConfirmDialog>
+            <Box />
+        </Container>
     );
 };
 
