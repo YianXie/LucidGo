@@ -8,7 +8,6 @@ import NotFoundPage from "./pages/NotFoundPage";
 // Route pages load on demand so the first visit downloads less JavaScript.
 const Analyze = lazy(() => import("./pages/Analyze"));
 const Compare = lazy(() => import("./pages/Compare"));
-const Demo = lazy(() => import("./pages/Demo"));
 const Docs = lazy(() => import("./pages/Docs"));
 const SavedGames = lazy(() => import("./pages/SavedGames"));
 const SelfPlay = lazy(() => import("./pages/SelfPlay"));
@@ -20,7 +19,11 @@ const App = () => {
             <Routes>
                 <Route path="/" element={<Layout />}>
                     <Route index element={<Home />} />
-                    <Route path="demo/" element={<Demo />} />
+                    {/* The old sandbox page; Analyze covers it. */}
+                    <Route
+                        path="demo/"
+                        element={<Navigate to="/analyze/" replace />}
+                    />
                     <Route path="self-play/" element={<SelfPlay />} />
                     <Route path="analyze/" element={<Analyze />} />
                     <Route path="docs/" element={<Docs />} />

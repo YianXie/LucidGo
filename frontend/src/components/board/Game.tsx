@@ -2,6 +2,7 @@ import AnalysisActionButtons from "@/components/board/AnalysisActionButtons";
 import Controls from "@/components/board/Controls";
 import GameBoard, { type GameBoardHandle } from "@/components/board/GameBoard";
 import GameInfo from "@/components/board/GameInfo";
+import SavedAnalysesMenu from "@/components/board/SavedAnalysesMenu";
 import SearchCutShortNote from "@/components/board/SearchCutShortNote";
 import TopMovesTable from "@/components/board/TopMovesTable";
 import WinRate from "@/components/board/WinRate";
@@ -21,23 +22,18 @@ import { positionSummary } from "@/utils/position";
 import { movesToSgf } from "@/utils/sgf";
 import BookmarkIcon from "@mui/icons-material/Bookmark";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
-import CheckIcon from "@mui/icons-material/Check";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
-import HistoryIcon from "@mui/icons-material/History";
 import TuneIcon from "@mui/icons-material/Tune";
 import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import { alpha } from "@mui/material/styles";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useMemo, useState } from "react";
@@ -375,7 +371,12 @@ const Game = ({
                                     sx={{
                                         color: "error.main",
                                         "&:hover": {
-                                            backgroundColor: "#ff000010",
+                                            backgroundColor: (t) =>
+                                                alpha(
+                                                    t.palette.error.main,
+                                                    t.palette.action
+                                                        .hoverOpacity
+                                                ),
                                         },
                                     }}
                                     disabled={numGames === 1}
@@ -650,75 +651,17 @@ const Game = ({
                         analysisSessions &&
                         analysisSessions.length > 0 &&
                         setHistoryMenuAnchor && (
-                            <>
-                                <Tooltip title="Past configurations" arrow>
-                                    <IconButton
-                                        size="medium"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setHistoryMenuAnchor(
-                                                e.currentTarget
-                                            );
-                                        }}
-                                    >
-                                        <HistoryIcon fontSize="medium" />
-                                    </IconButton>
-                                </Tooltip>
-                                <Menu
-                                    anchorEl={historyMenuAnchor ?? null}
-                                    open={Boolean(historyMenuAnchor)}
-                                    onClose={() => setHistoryMenuAnchor(null)}
-                                    anchorOrigin={{
-                                        vertical: "bottom",
-                                        horizontal: "right",
-                                    }}
-                                    transformOrigin={{
-                                        vertical: "top",
-                                        horizontal: "right",
-                                    }}
-                                    slotProps={{
-                                        list: {
-                                            autoFocusItem: true,
-                                        },
-                                    }}
-                                >
-                                    {analysisSessions.map((session) => {
-                                        const algo =
-                                            session.analysis_config?.general
-                                                ?.algorithm ?? "Unknown";
-                                        const date = new Date(
-                                            session.created_at
-                                        ).toLocaleDateString(undefined, {
-                                            month: "short",
-                                            day: "numeric",
-                                            year: "numeric",
-                                        });
-                                        return (
-                                            <MenuItem
-                                                key={session.id}
-                                                onClick={() => {
-                                                    void loadHistorySession?.(
-                                                        session.id
-                                                    );
-                                                    setSelectedAnalysisSession?.(
-                                                        session.id
-                                                    );
-                                                }}
-                                            >
-                                                <ListItemIcon>
-                                                    {session.id ===
-                                                        selectedAnalysisSession && (
-                                                        <CheckIcon color="primary" />
-                                                    )}
-                                                </ListItemIcon>
-                                                <ListItemText>
-                                                    {algo} &mdash; {date}
-                                                </ListItemText>
-                                            </MenuItem>
-                                        );
-                                    })}
-                                </Menu>
-                            </>
+                            <SavedAnalysesMenu
+                                sessions={analysisSessions}
+                                selectedId={selectedAnalysisSession ?? null}
+                                anchor={historyMenuAnchor ?? null}
+                                onOpen={setHistoryMenuAnchor}
+                                onClose={() => setHistoryMenuAnchor(null)}
+                                onSelect={(id) => {
+                                    void loadHistorySession?.(id);
+                                    setSelectedAnalysisSession?.(id);
+                                }}
+                            />
                         )}
                 </Box>
 
