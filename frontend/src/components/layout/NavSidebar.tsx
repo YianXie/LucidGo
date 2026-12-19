@@ -1,3 +1,4 @@
+import LogoMark from "@/components/common/LogoMark";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import DescriptionIcon from "@mui/icons-material/Description";
 import FeedbackIcon from "@mui/icons-material/Feedback";
@@ -23,8 +24,6 @@ import { alpha, useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { type ReactNode, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-
-import logo from "/logo.png";
 
 const FEEDBACK_FORM_URL =
     "https://docs.google.com/forms/d/e/1FAIpQLSd1lZB24lr6HgIMJNqvVyx9lT2Q4F2_0iGXPeu3oeQ_MDt3Lg/viewform?usp=publish-editor";
@@ -168,12 +167,7 @@ const NavSidebar = () => {
                         ...focusRing,
                     }}
                 >
-                    <img
-                        src={logo}
-                        alt=""
-                        draggable={false}
-                        style={{ height: 36, width: 36 }}
-                    />
+                    <LogoMark size={36} />
                     <Typography
                         variant="caption"
                         sx={{ fontWeight: 600, letterSpacing: 0.3 }}
@@ -248,12 +242,7 @@ const NavSidebar = () => {
                         }}
                         onClick={() => navigate("/")}
                     >
-                        <img
-                            src={logo}
-                            alt="Logo"
-                            draggable={false}
-                            style={{ height: 40, width: 40 }}
-                        />
+                        <LogoMark size={40} />
                         <Typography variant="h6" fontWeight={500}>
                             LucidGo
                         </Typography>
