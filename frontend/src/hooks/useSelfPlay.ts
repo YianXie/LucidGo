@@ -50,6 +50,9 @@ const useSelfPlay = (settings: SelfPlaySettings) => {
     // Bumped by reset and unmount, so a reply for an old game is dropped.
     const gameIdRef = useRef(0);
     const thinkingRef = useRef(false);
+    // A resigned game stays over; one stopped by the move limit can go on
+    // once the limit is raised (BUG-Yian-13).
+    const resignedRef = useRef(false);
 
     useEffect(
         () => () => {
@@ -93,6 +96,7 @@ const useSelfPlay = (settings: SelfPlaySettings) => {
         const name = SIDE_NAMES[color];
         if (reply.kind === "resign") {
             const winner = SIDE_NAMES[color === "B" ? "W" : "B"];
+            resignedRef.current = true;
             setStatus("finished");
             setResult(`${name} resigned, ${winner} wins`);
             return;
@@ -130,6 +134,15 @@ const useSelfPlay = (settings: SelfPlaySettings) => {
         }
     }, []);
 
+    // Raising the move limit past the moves played re-opens a game that the
+    // limit stopped: it is paused, so Resume and Step carry on from there.
+    useEffect(() => {
+        if (status !== "finished" || resignedRef.current) return;
+        if (gameOverReason(moves, settings.moveLimit)) return;
+        setStatus("paused");
+        setResult(null);
+    }, [status, moves, settings.moveLimit]);
+
     // While running, request the next move once the last one is in, after
     // the chosen delay. Pausing lets a move already being chosen land.
     useEffect(() => {
@@ -159,6 +172,7 @@ const useSelfPlay = (settings: SelfPlaySettings) => {
     const reset = useCallback(() => {
         gameIdRef.current += 1;
         thinkingRef.current = false;
+        resignedRef.current = false;
         movesRef.current = [];
         setMoves([]);
         setWinrate([null]);

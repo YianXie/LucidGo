@@ -166,13 +166,20 @@ class GetGameDataView(APIView):
             )
 
         # Keep passes as (color, None); drop only nodes with no move at all
-        # (the root and any setup/comment-only nodes).
-        moves = [
-            move
-            for move in (node.get_move() for node in game.get_main_sequence())
-            if move[0] is not None
-        ]
-        black_stones, white_stones, _ = game.get_root().get_setup_stones()
+        # (the root and any setup/comment-only nodes). sgfmill raises
+        # ValueError for a point outside the board, e.g. W[zz] on 19x19.
+        try:
+            moves = [
+                move
+                for move in (node.get_move() for node in game.get_main_sequence())
+                if move[0] is not None
+            ]
+            black_stones, white_stones, _ = game.get_root().get_setup_stones()
+        except ValueError as error:
+            return Response(
+                {"message": f"Invalid sgf data: {error}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         setup_stones = [("b", point) for point in sorted(black_stones)] + [
             ("w", point) for point in sorted(white_stones)
         ]

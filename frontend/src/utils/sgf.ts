@@ -60,3 +60,23 @@ export const downloadTextFile = (filename: string, content: string) => {
     link.remove();
     URL.revokeObjectURL(url);
 };
+
+/**
+ * The text of an SGF file. SGF names its own character set in the root's CA
+ * property (e.g. CA[GB2312] or CA[Shift_JIS] in older Chinese, Japanese and
+ * Korean files); without one, or with one the browser doesn't know, it is
+ * read as UTF-8, as before.
+ */
+export const decodeSgf = (bytes: ArrayBuffer): string => {
+    // CA's value is ASCII, so a byte-for-byte read is enough to find it.
+    const head = new TextDecoder("latin1").decode(bytes.slice(0, 4096));
+    const charset = /CA\[([^\]]+)\]/.exec(head)?.[1].trim();
+    if (charset) {
+        try {
+            return new TextDecoder(charset).decode(bytes);
+        } catch {
+            // Unknown label: fall back to UTF-8.
+        }
+    }
+    return new TextDecoder("utf-8").decode(bytes);
+};

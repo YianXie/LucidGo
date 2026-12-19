@@ -166,7 +166,12 @@ const SelfPlay = () => {
 
     const toPlay = sideToMove(moves, moves.length);
     const statusText = (() => {
-        if (status === "finished") return `Game over: ${result ?? "finished"}`;
+        if (status === "finished") {
+            const text = `Game over: ${result ?? "finished"}`;
+            return result?.includes("move limit")
+                ? `${text}. Raise the move limit to carry on.`
+                : text;
+        }
         if (thinking) return `${SIDE_NAMES[toPlay]} is thinking…`;
         if (status === "running") return `${SIDE_NAMES[toPlay]} to play`;
         if (status === "paused") return "Paused";

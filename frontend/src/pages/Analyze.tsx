@@ -35,7 +35,7 @@ import {
 import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { describeSessionConfig } from "@/utils/analysisSession";
 import { analyzeAllMessage, analyzeAllPositions } from "@/utils/analyzeAll";
-import { defaultBoard } from "@/utils/board";
+import { defaultBoard, withGameKomi } from "@/utils/board";
 import {
     buildAnalysisRequest,
     buildWinrateRequest,
@@ -43,7 +43,7 @@ import {
 import { MAX_COMPARE_LANES } from "@/utils/compareColors";
 import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
-import { movesToSgf } from "@/utils/sgf";
+import { decodeSgf, movesToSgf } from "@/utils/sgf";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
@@ -176,7 +176,12 @@ const Analyze = () => {
                     newBoard.source = "file";
                     newBoard.live = false;
                     newBoard.loadedValue = 0;
-                    newBoard.analysisConfig = userSettings.analysis_config;
+                    // The saved game's own komi (BUG-Yian-04).
+                    newBoard.analysisConfig = withGameKomi(
+                        userSettings.analysis_config,
+                        data.game_data
+                    );
+                    newBoard.draftAnalysisConfig = newBoard.analysisConfig;
                     return [newBoard];
                 });
             } catch (error) {
@@ -236,8 +241,9 @@ const Analyze = () => {
             } else if (board.source === "file" && board.file) {
                 updateGame(i, { loading: true, loadedValue: null });
                 const reader = new FileReader();
+                // Decoded by the SGF's own CA[] charset (BUG-Yian-11).
                 reader.onload = (e) =>
-                    getGameData(e.target?.result as string, i);
+                    getGameData(decodeSgf(e.target?.result as ArrayBuffer), i);
                 reader.onerror = () => {
                     toast.error("Could not read the selected file");
                     updateGame(i, {
@@ -246,7 +252,7 @@ const Analyze = () => {
                         file: null,
                     });
                 };
-                reader.readAsText(board.file);
+                reader.readAsArrayBuffer(board.file);
             }
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -340,11 +346,27 @@ const Analyze = () => {
                 throw new Error("Invalid board size");
             }
 
-            updateGame(gameIndex, {
-                gameData: data,
-                currentMoveIndex: 0,
-                sgfContent: SGFContent,
-            });
+            // Analyze with the komi the game was played with (BUG-Yian-04).
+            setGames((prev) =>
+                prev.map((board, i) =>
+                    i === gameIndex
+                        ? {
+                              ...board,
+                              gameData: data,
+                              currentMoveIndex: 0,
+                              sgfContent: SGFContent,
+                              analysisConfig: withGameKomi(
+                                  board.analysisConfig,
+                                  data
+                              ),
+                              draftAnalysisConfig: withGameKomi(
+                                  board.draftAnalysisConfig,
+                                  data
+                              ),
+                          }
+                        : board
+                )
+            );
         } catch (error) {
             toast.error("Invalid .sgf file");
             console.error("Error while fetching game data:", error);

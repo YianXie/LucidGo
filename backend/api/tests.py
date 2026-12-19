@@ -66,6 +66,9 @@ class GetGameDataTests(TestCase):
             {"sgf_file_data": 5},
             {"sgf_file_data": "(;GM[1]SZ[19]KM[7,5];B[pd])"},
             {"sgf_file_data": "not an sgf"},
+            # A move or setup stone outside the board (was a 500).
+            {"sgf_file_data": "(;GM[1]SZ[19];B[pd];W[zz])"},
+            {"sgf_file_data": "(;GM[1]SZ[19]AB[zz];W[dd])"},
         ]:
             response = self.client.post(self.url, body, format="json")
             self.assertEqual(response.status_code, 400, body)
