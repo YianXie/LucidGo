@@ -3,9 +3,12 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { GAMES_URL } from "@/constants";
 import usePageTitle from "@/hooks/usePageTitle";
 import type { GameSource, GameSummary, HistoryEntry } from "@/types/game";
+import { MAX_COMPARE_LANES } from "@/utils/compareColors";
 import { getErrorMessage } from "@/utils/errorFormatting";
 import { describeWinner } from "@/utils/position";
 import { downloadTextFile, movesToSgf } from "@/utils/sgf";
+import CloseIcon from "@mui/icons-material/Close";
+import CompareArrowsIcon from "@mui/icons-material/CompareArrows";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DownloadIcon from "@mui/icons-material/Download";
 import EditIcon from "@mui/icons-material/Edit";
@@ -16,20 +19,24 @@ import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardActions from "@mui/material/CardActions";
 import CardContent from "@mui/material/CardContent";
+import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
+import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
 const formatDate = (dateString: string): string => {
@@ -91,131 +98,174 @@ const matches = (game: GameSummary, query: string): boolean => {
 
 const GameCard = ({
     game,
+    selected,
+    onToggleSelected,
     onRename,
     onDownload,
     onDelete,
 }: {
     game: GameSummary;
+    selected: boolean;
+    onToggleSelected: () => void;
     onRename: () => void;
     onDownload: () => void;
     onDelete: () => void;
 }) => {
     const result = describeWinner(game.game_data.winner);
     return (
-        <Card variant="outlined" component="li" sx={{ listStyle: "none" }}>
-            <CardContent sx={{ pb: 1 }}>
-                <Stack
-                    direction="row"
-                    justifyContent="space-between"
-                    alignItems="flex-start"
-                    spacing={1}
-                >
-                    <Typography
-                        variant="subtitle1"
-                        component="h2"
-                        fontWeight={600}
-                        sx={{ minWidth: 0, overflowWrap: "anywhere" }}
+        <Card
+            variant="outlined"
+            component="li"
+            sx={{
+                listStyle: "none",
+                display: "flex",
+                alignItems: "stretch",
+                borderColor: selected ? "primary.main" : undefined,
+                boxShadow: selected
+                    ? (theme) => `inset 0 0 0 1px ${theme.palette.primary.main}`
+                    : undefined,
+            }}
+        >
+            <Box
+                sx={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    pt: 1,
+                    pl: 1,
+                    flexShrink: 0,
+                }}
+            >
+                <Checkbox
+                    checked={selected}
+                    onChange={onToggleSelected}
+                    slotProps={{
+                        input: {
+                            "aria-label": `Select ${displayName(game)}`,
+                        },
+                    }}
+                />
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+                <CardContent sx={{ pb: 1, pl: 0.5 }}>
+                    <Stack
+                        direction="row"
+                        justifyContent="space-between"
+                        alignItems="flex-start"
+                        spacing={1}
                     >
-                        {displayName(game)}
-                    </Typography>
-                    <Stack direction="row" spacing={1} flexShrink={0}>
-                        <Chip
-                            label={SOURCE_LABELS[game.source] ?? "Other"}
-                            size="small"
-                            variant="outlined"
-                        />
-                        <Chip
-                            label={
-                                game.analysis_count === 1
-                                    ? "1 analysis"
-                                    : `${game.analysis_count} analyses`
-                            }
-                            size="small"
-                            color={
-                                game.analysis_count > 0 ? "primary" : "default"
-                            }
-                            variant="outlined"
-                        />
+                        <Typography
+                            variant="subtitle1"
+                            component="h2"
+                            fontWeight={600}
+                            sx={{ minWidth: 0, overflowWrap: "anywhere" }}
+                        >
+                            {displayName(game)}
+                        </Typography>
+                        <Stack direction="row" spacing={1} flexShrink={0}>
+                            <Chip
+                                label={SOURCE_LABELS[game.source] ?? "Other"}
+                                size="small"
+                                variant="outlined"
+                            />
+                            <Chip
+                                label={
+                                    game.analysis_count === 1
+                                        ? "1 analysis"
+                                        : `${game.analysis_count} analyses`
+                                }
+                                size="small"
+                                color={
+                                    game.analysis_count > 0
+                                        ? "primary"
+                                        : "default"
+                                }
+                                variant="outlined"
+                            />
+                        </Stack>
                     </Stack>
-                </Stack>
-                <Stack
-                    direction="row"
-                    spacing={2}
-                    sx={{ mt: 1 }}
-                    flexWrap="wrap"
-                    useFlexGap
-                >
-                    <Typography variant="body2" color="text.secondary">
-                        <strong>Black:</strong>{" "}
-                        {game.game_data.players?.black ?? "Unknown"}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                        <strong>White:</strong>{" "}
-                        {game.game_data.players?.white ?? "Unknown"}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                        <strong>Result:</strong> {result ?? "Unknown"}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                        <strong>Moves:</strong>{" "}
-                        {game.game_data.moves?.length ?? 0}
-                    </Typography>
-                    {game.game_data.komi != null && (
+                    <Stack
+                        direction="row"
+                        spacing={2}
+                        sx={{ mt: 1 }}
+                        flexWrap="wrap"
+                        useFlexGap
+                    >
                         <Typography variant="body2" color="text.secondary">
-                            <strong>Komi:</strong> {game.game_data.komi}
+                            <strong>Black:</strong>{" "}
+                            {game.game_data.players?.black ?? "Unknown"}
                         </Typography>
-                    )}
-                </Stack>
-                <Stack
-                    direction="row"
-                    spacing={2}
-                    sx={{ mt: 1 }}
-                    flexWrap="wrap"
-                    useFlexGap
-                >
-                    <Typography variant="caption" color="text.secondary">
-                        Saved {formatDate(game.created_at)}
-                    </Typography>
-                    {game.last_analyzed_at && (
+                        <Typography variant="body2" color="text.secondary">
+                            <strong>White:</strong>{" "}
+                            {game.game_data.players?.white ?? "Unknown"}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                            <strong>Result:</strong> {result ?? "Unknown"}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                            <strong>Moves:</strong>{" "}
+                            {game.game_data.moves?.length ?? 0}
+                        </Typography>
+                        {game.game_data.komi != null && (
+                            <Typography variant="body2" color="text.secondary">
+                                <strong>Komi:</strong> {game.game_data.komi}
+                            </Typography>
+                        )}
+                    </Stack>
+                    <Stack
+                        direction="row"
+                        spacing={2}
+                        sx={{ mt: 1 }}
+                        flexWrap="wrap"
+                        useFlexGap
+                    >
                         <Typography variant="caption" color="text.secondary">
-                            Last analyzed {formatDate(game.last_analyzed_at)}
+                            Saved {formatDate(game.created_at)}
                         </Typography>
-                    )}
-                </Stack>
-            </CardContent>
-            <CardActions sx={{ flexWrap: "wrap" }}>
-                <Button
-                    size="small"
-                    variant="contained"
-                    component={RouterLink}
-                    to={`/analyze/?gameID=${game.id}`}
-                >
-                    Open
-                </Button>
-                <Button
-                    size="small"
-                    startIcon={<EditIcon />}
-                    onClick={onRename}
-                >
-                    Rename
-                </Button>
-                <Button
-                    size="small"
-                    startIcon={<DownloadIcon />}
-                    onClick={onDownload}
-                >
-                    Download SGF
-                </Button>
-                <Button
-                    size="small"
-                    color="error"
-                    startIcon={<DeleteIcon />}
-                    onClick={onDelete}
-                    sx={{ ml: "auto !important" }}
-                >
-                    Delete
-                </Button>
-            </CardActions>
+                        {game.last_analyzed_at && (
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                            >
+                                Last analyzed{" "}
+                                {formatDate(game.last_analyzed_at)}
+                            </Typography>
+                        )}
+                    </Stack>
+                </CardContent>
+                <CardActions sx={{ flexWrap: "wrap", pl: 0 }}>
+                    <Button
+                        size="small"
+                        variant="contained"
+                        component={RouterLink}
+                        to={`/analyze/?gameID=${game.id}`}
+                    >
+                        Open
+                    </Button>
+                    <Button
+                        size="small"
+                        startIcon={<EditIcon />}
+                        onClick={onRename}
+                    >
+                        Rename
+                    </Button>
+                    <Button
+                        size="small"
+                        startIcon={<DownloadIcon />}
+                        onClick={onDownload}
+                    >
+                        Download SGF
+                    </Button>
+                    <Button
+                        size="small"
+                        color="error"
+                        startIcon={<DeleteIcon />}
+                        onClick={onDelete}
+                        sx={{ ml: "auto !important" }}
+                    >
+                        Delete
+                    </Button>
+                </CardActions>
+            </Box>
         </Card>
     );
 };
@@ -249,6 +299,11 @@ const SavedGames = () => {
     const [newName, setNewName] = useState("");
     const [deleting, setDeleting] = useState<GameSummary | null>(null);
     const [busy, setBusy] = useState(false);
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(
+        () => new Set()
+    );
+    const [bulkDeleting, setBulkDeleting] = useState(false);
+    const navigate = useNavigate();
 
     const fetchGames = useCallback(async () => {
         setLoading(true);
@@ -276,6 +331,89 @@ const SavedGames = () => {
             ),
         [games, query, sortKey]
     );
+
+    // Actions apply to the selected games that the search still shows, so a
+    // game hidden by the search is never deleted by surprise.
+    const selectedGames = useMemo(
+        () => shownGames.filter((game) => selectedIds.has(game.id)),
+        [shownGames, selectedIds]
+    );
+    const allShownSelected =
+        shownGames.length > 0 && selectedGames.length === shownGames.length;
+
+    const toggleSelected = (id: string) => {
+        setSelectedIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    };
+
+    const toggleSelectAll = () => {
+        setSelectedIds(
+            allShownSelected
+                ? new Set()
+                : new Set(shownGames.map((game) => game.id))
+        );
+    };
+
+    const clearSelection = () => setSelectedIds(new Set());
+
+    const handleBulkDelete = async () => {
+        const targets = selectedGames;
+        setBusy(true);
+        const results = await Promise.allSettled(
+            targets.map((game) => api.delete(`${GAMES_URL}${game.id}/`))
+        );
+        const deleted = new Set(
+            targets
+                .filter((_, i) => results[i].status === "fulfilled")
+                .map((game) => game.id)
+        );
+        const failed = targets.length - deleted.size;
+        setGames((prev) => prev.filter((game) => !deleted.has(game.id)));
+        setSelectedIds((prev) => {
+            const next = new Set(prev);
+            deleted.forEach((id) => next.delete(id));
+            return next;
+        });
+        if (deleted.size > 0) {
+            toast.success(
+                deleted.size === 1
+                    ? "Deleted 1 game"
+                    : `Deleted ${deleted.size} games`
+            );
+        }
+        if (failed > 0) {
+            toast.error(
+                failed === 1
+                    ? "Couldn't delete 1 game"
+                    : `Couldn't delete ${failed} games`
+            );
+        }
+        setBulkDeleting(false);
+        setBusy(false);
+    };
+
+    const handleBulkDownload = async () => {
+        for (const game of selectedGames) {
+            await handleDownload(game);
+        }
+    };
+
+    const handleBulkCompare = () => {
+        navigate(
+            `/compare?gameIDs=${selectedGames.map((game) => game.id).join(",")}`
+        );
+    };
+
+    const selectedAnalysisCount = selectedGames.reduce(
+        (sum, game) => sum + game.analysis_count,
+        0
+    );
+    const canCompare =
+        selectedGames.length >= 2 && selectedGames.length <= MAX_COMPARE_LANES;
 
     const handleRename = async () => {
         if (!renaming) return;
@@ -310,6 +448,11 @@ const SavedGames = () => {
         try {
             await api.delete(`${GAMES_URL}${deleting.id}/`);
             setGames((prev) => prev.filter((game) => game.id !== deleting.id));
+            setSelectedIds((prev) => {
+                const next = new Set(prev);
+                next.delete(deleting.id);
+                return next;
+            });
             toast.success(`Deleted “${displayName(deleting)}”`);
             setDeleting(null);
         } catch (error) {
@@ -443,6 +586,104 @@ const SavedGames = () => {
                         </TextField>
                     </Stack>
 
+                    {shownGames.length > 0 && (
+                        <Paper
+                            variant="outlined"
+                            sx={{
+                                position: "sticky",
+                                top: 8,
+                                zIndex: 2,
+                                mb: 2,
+                                px: 1,
+                                py: 0.5,
+                                display: "flex",
+                                alignItems: "center",
+                                flexWrap: "wrap",
+                                gap: 1,
+                                bgcolor:
+                                    selectedGames.length > 0
+                                        ? "action.selected"
+                                        : "background.paper",
+                            }}
+                        >
+                            <Checkbox
+                                checked={allShownSelected}
+                                indeterminate={
+                                    selectedGames.length > 0 &&
+                                    !allShownSelected
+                                }
+                                onChange={toggleSelectAll}
+                                slotProps={{
+                                    input: {
+                                        "aria-label": allShownSelected
+                                            ? "Deselect all games"
+                                            : "Select all games",
+                                    },
+                                }}
+                            />
+                            <Typography
+                                variant="body2"
+                                sx={{ mr: "auto" }}
+                                aria-live="polite"
+                            >
+                                {selectedGames.length === 0
+                                    ? "Select all"
+                                    : `${selectedGames.length} selected`}
+                            </Typography>
+                            {selectedGames.length > 0 && (
+                                <>
+                                    <Tooltip
+                                        title={
+                                            canCompare
+                                                ? ""
+                                                : `Select 2 to ${MAX_COMPARE_LANES} games to compare`
+                                        }
+                                    >
+                                        <span>
+                                            <Button
+                                                size="small"
+                                                startIcon={
+                                                    <CompareArrowsIcon />
+                                                }
+                                                disabled={!canCompare}
+                                                onClick={handleBulkCompare}
+                                            >
+                                                Compare
+                                            </Button>
+                                        </span>
+                                    </Tooltip>
+                                    <Button
+                                        size="small"
+                                        startIcon={<DownloadIcon />}
+                                        onClick={() =>
+                                            void handleBulkDownload()
+                                        }
+                                    >
+                                        Download SGF
+                                    </Button>
+                                    <Button
+                                        size="small"
+                                        color="error"
+                                        startIcon={<DeleteIcon />}
+                                        disabled={busy}
+                                        onClick={() => setBulkDeleting(true)}
+                                    >
+                                        Delete
+                                    </Button>
+                                    <Tooltip title="Clear selection">
+                                        <IconButton
+                                            size="small"
+                                            aria-label="Clear selection"
+                                            onClick={clearSelection}
+                                        >
+                                            <CloseIcon fontSize="small" />
+                                        </IconButton>
+                                    </Tooltip>
+                                </>
+                            )}
+                        </Paper>
+                    )}
+
                     {shownGames.length === 0 ? (
                         <Typography
                             variant="body2"
@@ -457,6 +698,10 @@ const SavedGames = () => {
                                 <GameCard
                                     key={game.id}
                                     game={game}
+                                    selected={selectedIds.has(game.id)}
+                                    onToggleSelected={() =>
+                                        toggleSelected(game.id)
+                                    }
                                     onRename={() => {
                                         setNewName(game.name);
                                         setRenaming(game);
@@ -518,6 +763,22 @@ const SavedGames = () => {
             >
                 {deleting && deleting.analysis_count > 0
                     ? `The game and its ${deleting.analysis_count === 1 ? "saved analysis" : `${deleting.analysis_count} saved analyses`} are deleted. This can't be undone.`
+                    : "This can't be undone."}
+            </ConfirmDialog>
+
+            <ConfirmDialog
+                open={bulkDeleting}
+                title={
+                    selectedGames.length === 1
+                        ? "Delete 1 game?"
+                        : `Delete ${selectedGames.length} games?`
+                }
+                confirmLabel="Delete"
+                onCancel={() => setBulkDeleting(false)}
+                onConfirm={() => void handleBulkDelete()}
+            >
+                {selectedAnalysisCount > 0
+                    ? `The games and their ${selectedAnalysisCount === 1 ? "saved analysis" : `${selectedAnalysisCount} saved analyses`} are deleted. This can't be undone.`
                     : "This can't be undone."}
             </ConfirmDialog>
         </Container>

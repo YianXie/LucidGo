@@ -95,7 +95,7 @@ Two Django apps under `backend/`:
 - `/self-play/` — AI vs AI viewer: each side picks its own algorithm and model; `useSelfPlay` requests one move at a time (`buildSelfPlayMoveRequest`, shared rules/komi), with start/pause/step, a delay between moves and a move limit (LucidTree rarely passes). When paused or finished the game can be saved (source `live`), downloaded as SGF or opened in Analyze
 - `/compare?gameIDs=id1,id2,...` — Side-by-side multi-lane overlay board for 2–5 games
 - `/settings/` and `/settings/:id/` — One page: general settings and the default analysis config (`:id` = `general-settings` / `analysis-config` scrolls to that section). One Save for both; unsaved changes show a bar and a `beforeunload` warning (BrowserRouter has no `useBlocker`, so in-app navigation is not blocked)
-- `/games/` — Saved games list (`SavedGames.tsx`): search, sort, rename, download SGF, delete; `/profile/` redirects here
+- `/games/` — Saved games list (`SavedGames.tsx`): search, sort, rename, download SGF, delete; a checkbox on each card selects it for bulk Compare (2–5), Download SGF or Delete (acting only on selected games the search still shows); `/profile/` redirects here
 - `/docs/:id/` — MDX-rendered documentation
 
 ### State Architecture
