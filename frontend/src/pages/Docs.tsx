@@ -24,9 +24,9 @@ const docs: {
     content: string;
     hidden?: boolean;
 }[] = [
-    { id: "get-started", title: "Get Started", content: getStarted },
+    { id: "get-started", title: "Get started", content: getStarted },
     { id: "installation", title: "Installation", content: installation },
-    { id: "how-to-use", title: "How to Use", content: howToUse },
+    { id: "how-to-use", title: "How to use", content: howToUse },
     {
         id: "github-action",
         title: "GitHub Action",

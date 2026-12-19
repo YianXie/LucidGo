@@ -3,6 +3,7 @@ import AnalysisActionButtons from "@/components/board/AnalysisActionButtons";
 import ComparisonReadyIndicator from "@/components/board/ComparisonReadyIndicator";
 import Game from "@/components/board/Game";
 import { type GameBoardHandle } from "@/components/board/GameBoard";
+import SavedAnalysesMenu from "@/components/board/SavedAnalysesMenu";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
 import {
@@ -32,6 +33,7 @@ import {
     withAnalysisAt,
 } from "@/utils/analysis";
 import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
+import { describeSessionConfig } from "@/utils/analysisSession";
 import { analyzeAllMessage, analyzeAllPositions } from "@/utils/analyzeAll";
 import { defaultBoard } from "@/utils/board";
 import {
@@ -42,15 +44,9 @@ import { MAX_COMPARE_LANES } from "@/utils/compareColors";
 import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
 import { movesToSgf } from "@/utils/sgf";
-import CheckIcon from "@mui/icons-material/Check";
-import HistoryIcon from "@mui/icons-material/History";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
 import Slide from "@mui/material/Slide";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import Tooltip from "@mui/material/Tooltip";
@@ -69,7 +65,7 @@ const defaultGameName = (game: GameState, gameIndex: number): string => {
     return black && white ? `${black} vs ${white}` : `Board ${gameIndex + 1}`;
 };
 
-const Demo = () => {
+const Analyze = () => {
     usePageTitle("Analyze");
 
     const { userSettings } = useSettings();
@@ -141,8 +137,16 @@ const Demo = () => {
 
     useEffect(() => {
         if (analysisSessions.length > 0) {
-            setSelectedAnalysisSession(analysisSessions[0].id);
-            void loadHistorySession(0, analysisSessions[0].id); // set the index to 0 because it the loaded game is always the first game
+            const latest = analysisSessions[0];
+            setSelectedAnalysisSession(latest.id);
+            // Index 0: a game opened from Saved games is always the only board.
+            void loadHistorySession(0, latest.id);
+            toast.info(
+                analysisSessions.length > 1
+                    ? `Showing the latest of ${analysisSessions.length} saved analyses (${describeSessionConfig(latest)}). Switch with the history button beside Analysis settings.`
+                    : `Showing this game's saved analysis (${describeSessionConfig(latest)}).`,
+                { toastId: `saved-analysis-${latest.id}` }
+            );
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [analysisSessions]);
@@ -559,7 +563,7 @@ const Demo = () => {
                 draftAnalysisConfig: config,
             });
         } catch (error) {
-            toast.error("Failed to load past analysis session");
+            toast.error("Couldn't load that saved analysis. Try again.");
             updateGame(gameIndex, { loading: false });
             console.error("Failed to load analysis session:", error);
         }
@@ -780,7 +784,9 @@ const Demo = () => {
                 flexDirection: "column",
                 alignItems: "stretch",
                 gap: 4,
-                py: 4,
+                pt: 4,
+                // Room for the floating comparison bar when it is open.
+                pb: "calc(32px + var(--compare-bar-space, 0px))",
                 px: 2,
             }}
         >
@@ -994,78 +1000,26 @@ const Demo = () => {
                     {gameID &&
                         settingsBoard.gameID === gameID &&
                         analysisSessions.length > 0 && (
-                            <>
-                                <Tooltip title="Past configurations" arrow>
-                                    <IconButton
-                                        size="medium"
-                                        onClick={(e) =>
-                                            setHistoryMenu({
-                                                anchor: e.currentTarget,
-                                                owner: "drawer",
-                                            })
-                                        }
-                                    >
-                                        <HistoryIcon fontSize="medium" />
-                                    </IconButton>
-                                </Tooltip>
-                                <Menu
-                                    anchorEl={
-                                        historyMenu?.owner === "drawer"
-                                            ? historyMenu.anchor
-                                            : null
-                                    }
-                                    open={historyMenu?.owner === "drawer"}
-                                    onClose={() => setHistoryMenu(null)}
-                                    anchorOrigin={{
-                                        vertical: "bottom",
-                                        horizontal: "right",
-                                    }}
-                                    transformOrigin={{
-                                        vertical: "top",
-                                        horizontal: "right",
-                                    }}
-                                    slotProps={{
-                                        list: { autoFocusItem: true },
-                                    }}
-                                >
-                                    {analysisSessions.map((session) => {
-                                        const algo =
-                                            session.analysis_config?.general
-                                                ?.algorithm ?? "Unknown";
-                                        const date = new Date(
-                                            session.created_at
-                                        ).toLocaleDateString(undefined, {
-                                            month: "short",
-                                            day: "numeric",
-                                            year: "numeric",
-                                        });
-                                        return (
-                                            <MenuItem
-                                                key={session.id}
-                                                onClick={() => {
-                                                    void loadHistorySession(
-                                                        currentSettingsIndex,
-                                                        session.id
-                                                    );
-                                                    setSelectedAnalysisSession(
-                                                        session.id
-                                                    );
-                                                }}
-                                            >
-                                                <ListItemIcon>
-                                                    {session.id ===
-                                                        selectedAnalysisSession && (
-                                                        <CheckIcon color="primary" />
-                                                    )}
-                                                </ListItemIcon>
-                                                <ListItemText>
-                                                    {algo} &mdash; {date}
-                                                </ListItemText>
-                                            </MenuItem>
-                                        );
-                                    })}
-                                </Menu>
-                            </>
+                            <SavedAnalysesMenu
+                                sessions={analysisSessions}
+                                selectedId={selectedAnalysisSession}
+                                anchor={
+                                    historyMenu?.owner === "drawer"
+                                        ? historyMenu.anchor
+                                        : null
+                                }
+                                onOpen={(anchor) =>
+                                    setHistoryMenu({ anchor, owner: "drawer" })
+                                }
+                                onClose={() => setHistoryMenu(null)}
+                                onSelect={(id) => {
+                                    void loadHistorySession(
+                                        currentSettingsIndex,
+                                        id
+                                    );
+                                    setSelectedAnalysisSession(id);
+                                }}
+                            />
                         )}
                 </Box>
                 <Box
@@ -1159,4 +1113,4 @@ const Demo = () => {
     );
 };
 
-export default Demo;
+export default Analyze;

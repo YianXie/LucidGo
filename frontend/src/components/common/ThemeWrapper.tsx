@@ -27,6 +27,15 @@ const ThemeWrapper = ({ children }: { children: ReactNode }) => {
                 palette: {
                     mode: prefersDarkMode ? "dark" : "light",
                 },
+                components: {
+                    // Sentence-case buttons everywhere, not MUI's all caps.
+                    MuiButton: {
+                        styleOverrides: { root: { textTransform: "none" } },
+                    },
+                    MuiTab: {
+                        styleOverrides: { root: { textTransform: "none" } },
+                    },
+                },
             }),
         [prefersDarkMode]
     );

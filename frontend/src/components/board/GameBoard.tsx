@@ -15,7 +15,11 @@ import {
 import { type AIMoveResult, parseAIMoveReply } from "@/utils/aiMove";
 import { buildAIMoveRequest } from "@/utils/buildAnalysisRequest";
 import { getContrastColor } from "@/utils/compareColors";
-import { isGtpPass, parseGtpBoardPoint } from "@/utils/coordinates";
+import {
+    isGtpPass,
+    parseGtpBoardPoint,
+    toGTPFormat,
+} from "@/utils/coordinates";
 import { getErrorMessage } from "@/utils/errorFormatting";
 import { sideToMove, toGtpMoves } from "@/utils/moves";
 import Box from "@mui/material/Box";
@@ -704,12 +708,20 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 const sign = board.get([row, col]);
                 if (sign !== 0 && sign != null) continue;
 
-                const fill = `rgba(255, 0, 0, ${Math.max(0.3, 1 / (index + 1))})`;
+                // Teal, so suggestions never look like the last-move marker;
+                // the best move is solid and the rest fade with rank.
+                const fill = `rgba(0, 137, 123, ${index === 0 ? 0.95 : Math.max(0.45, 0.85 - index * 0.1)})`;
                 const [cx, cy] = boardToCanvasCoords(row, col);
                 canvasContext.beginPath();
                 canvasContext.arc(cx, cy, stoneRadius - 2, 0, 2 * Math.PI);
                 canvasContext.fillStyle = fill;
                 canvasContext.fill();
+                if (index === 0) {
+                    canvasContext.lineWidth = 2;
+                    canvasContext.strokeStyle = "#fff";
+                    canvasContext.stroke();
+                }
+                drawRankBadge(canvasContext, cx, cy, index + 1);
 
                 // Win rate, plus KataGo's score lead beneath it when known.
                 const lines: { text: string; size: number }[] = [];
@@ -741,6 +753,33 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                     canvasContext.fillText(text, cx, y);
                 });
             }
+        };
+
+        /** The move's rank (1 = best) in a small badge at its top right,
+         *  so the order doesn't rely on colour alone. */
+        const drawRankBadge = (
+            canvasContext: CanvasRenderingContext2D,
+            cx: number,
+            cy: number,
+            rank: number
+        ) => {
+            const r = Math.max(6, stoneRadius * 0.36);
+            const bx = cx + stoneRadius * 0.62;
+            const by = cy - stoneRadius * 0.62;
+            canvasContext.save();
+            canvasContext.beginPath();
+            canvasContext.arc(bx, by, r, 0, 2 * Math.PI);
+            canvasContext.fillStyle = "#fff";
+            canvasContext.fill();
+            canvasContext.lineWidth = 1;
+            canvasContext.strokeStyle = "rgba(0, 0, 0, 0.6)";
+            canvasContext.stroke();
+            canvasContext.font = `bold ${Math.round(r * 1.3)}px Arial`;
+            canvasContext.textBaseline = "middle";
+            canvasContext.textAlign = "center";
+            canvasContext.fillStyle = "#111";
+            canvasContext.fillText(String(rank), bx, by + 0.5);
+            canvasContext.restore();
         };
 
         const drawMultiOverlays = (
@@ -1075,17 +1114,22 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             canvasContext.closePath();
 
             if (highlight) {
+                // Last move: a ring in the opposite colour, distinct from
+                // the (teal) suggestions.
+                canvasContext.save();
                 canvasContext.beginPath();
                 canvasContext.arc(
                     canvasX,
                     canvasY,
-                    stoneRadius / 4,
+                    stoneRadius * 0.45,
                     0,
                     2 * Math.PI
                 );
-                canvasContext.fillStyle = "red";
-                canvasContext.fill();
+                canvasContext.lineWidth = Math.max(2, stoneRadius * 0.12);
+                canvasContext.strokeStyle = color === "black" ? "#fff" : "#111";
+                canvasContext.stroke();
                 canvasContext.closePath();
+                canvasContext.restore();
             }
         };
 
@@ -1271,6 +1315,40 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         analysisLeaveRef.current = handleAnalysisLeave;
         reviewClickRef.current = handleReviewClick;
         reviewContextMenuRef.current = handleReviewContextMenu;
+
+        // The canvas's text alternative: the position, the last move and,
+        // when shown, the AI's ranked suggestions.
+        const boardDescription = (() => {
+            const cm = currentMoveIndex ?? 0;
+            const parts = [`Go board at move ${cm}`];
+            const last = cm > 0 ? replayMoves[cm - 1] : null;
+            if (last) {
+                const [color, point] = last;
+                const who = color === "b" || color === "B" ? "Black" : "White";
+                parts.push(
+                    isValidMove(last) && point
+                        ? `last move ${who} ${toGTPFormat(point[0], point[1])}`
+                        : `last move ${who} passed`
+                );
+            }
+            const slice =
+                showRecommendedMoves && overlays.length === 1
+                    ? overlays[0].analysisData?.[cm]
+                    : null;
+            if (slice?.top_moves?.length) {
+                const side = sideToMove(replayMoves, cm, setupStones);
+                parts.push(
+                    "AI suggestions: " +
+                        slice.top_moves
+                            .map(
+                                (m, i) =>
+                                    `${i + 1} ${m.move}${m.winrate ? ` ${formatSuggestedMoveWinrate(m.winrate, side)}` : ""}`
+                            )
+                            .join(", ")
+                );
+            }
+            return parts.join("; ");
+        })();
 
         const handlePassMoveRef = useRef(handlePassMove);
         handlePassMoveRef.current = handlePassMove;
@@ -1459,7 +1537,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 <canvas
                     ref={canvasRef}
                     role="img"
-                    aria-label={`Go board at move ${currentMoveIndex ?? 0}`}
+                    aria-label={boardDescription}
                     width={canvasSize}
                     height={canvasSize}
                     style={{

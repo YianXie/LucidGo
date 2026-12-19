@@ -90,7 +90,7 @@ Two Django apps under `backend/`:
 
 ### Frontend Routes
 
-- `/demo/` — Ephemeral multi-board sandbox; no game persistence unless manually saved (not linked from the nav; `/analyze/` covers it)
+- `/demo/` — Redirects to `/analyze/` (the old sandbox page was removed)
 - `/analyze/` — Full game management: upload, navigate, analyze, select boards for comparison; loads game via `?gameID=<uuid>` query param
 - `/self-play/` — AI vs AI viewer: each side picks its own algorithm and model; `useSelfPlay` requests one move at a time (`buildSelfPlayMoveRequest`, shared rules/komi), with start/pause/step, a delay between moves and a move limit (LucidTree rarely passes). When paused or finished the game can be saved (source `live`), downloaded as SGF or opened in Analyze
 - `/compare?gameIDs=id1,id2,...` — Side-by-side multi-lane overlay board for 2–5 games
@@ -101,7 +101,7 @@ Two Django apps under `backend/`:
 ### State Architecture
 
 - **`SettingsContext.tsx`** — `useSettings()` gives `userSettings` / `setUserSettings`. It fetches `/api/settings/` once and renders nothing until that finishes (defaults on failure), so pages never mount with stale defaults.
-- **`GameState`** (owned by `Demo.tsx`, `Analyze.tsx`, and each lane in `Compare.tsx`) — holds `gameData`, `analysisData`, `analysisConfig`, and `draftAnalysisConfig`. The split config pattern: `analysisConfig` is the active config used for API calls; `draftAnalysisConfig` is the working copy in the settings sidebar. Changes only take effect when the user clicks Save.
+- **`GameState`** (owned by `Analyze.tsx` and each lane in `Compare.tsx`) — holds `gameData`, `analysisData`, `analysisConfig`, and `draftAnalysisConfig`. The split config pattern: `analysisConfig` is the active config used for API calls; `draftAnalysisConfig` is the working copy in the settings sidebar. Changes only take effect when the user clicks Save.
 - **`Game.tsx`** — Stateless card component; owns no state of its own. All board display, interaction callbacks, and settings UI are passed as props by the parent page. The parent provides an `updateGame` callback to mutate `GameState`.
 - **`analysisData`** — Sparse `(AnalysisResult | null)[]` array indexed by move number (0 = game start, N = after move N). A `null` entry means that position has not been analyzed yet.
 - **`UserSettings` model** — Persists `analysis_config` and `general_settings` (e.g. `auto_save_games`) JSON on the backend; there is one row.
@@ -119,6 +119,10 @@ Two Django apps under `backend/`:
 - **Win-rate chart.** `WinRate` plots Black's win rate on a fixed 0–100 axis, shaded against the 50% line. With `series` (Compare) it draws one coloured line per lane instead.
 - **Analysis buttons.** `AnalysisActionButtons` (Analyze, Compare, mobile drawer): "Analyze this position" (primary), "Analyze all moves", "Quick win rate" (`/winrate/`), plus Save/Discard settings when the draft is dirty. `AnalysisConfigFields` groups the settings into General (engine, algorithm, strength, rules, komi, max time), Output and Advanced (search tuning, temperature, seed).
 - **Duplicate board.** `duplicateBoard` in `Analyze.tsx` opens the same game on a new board (for comparing configs).
+- **Board drawing.** Single-overlay suggestions are teal circles with a rank badge (1 = best, solid with a white outline); the last move is a ring in the opposite stone colour. The canvas `aria-label` describes the move, last move and ranked suggestions.
+- **Saved analyses.** Opening a saved game loads its latest `AnalysisSession` and says so in a toast; `SavedAnalysesMenu` (history button) lists all of them with `describeSessionConfig` (engine, algorithm, simulations/visits).
+- **Comparison bar.** `ComparisonReadyIndicator` floats over the page and sets `--compare-bar-space` (Analyze adds it as bottom padding) and `--toastify-toast-bottom` while open.
+- **Buttons and tabs** are sentence case (theme override of MUI's uppercase).
 - **Confirmations.** Unsave and Delete board (when a game is loaded) go through `ConfirmDialog`.
 
 ### Compare Page Lane Model
