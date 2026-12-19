@@ -597,82 +597,91 @@ const Game = ({
                         borderColor: "divider",
                         flexWrap: "nowrap",
                         overflowX: "auto",
+                        overflowY: "hidden",
+                        // The panel is capped at the viewport height: without
+                        // this the controls shrink and grow a scrollbar.
+                        flexShrink: 0,
                     }}
                 />
 
-                {/* 2. Win Rate */}
-                {gameState.aiView.showWinrateGraph && (
-                    <Box
-                        sx={{
-                            borderBottom: 1,
-                            borderColor: "divider",
-                            flexShrink: 0,
-                        }}
-                    >
-                        <WinRate {...winRateProps} />
-                    </Box>
-                )}
-
-                {/* 3. Top moves at this position */}
-                {topMovesTable && currentResult?.top_moves?.length ? (
-                    <Box
-                        sx={{
-                            borderBottom: 1,
-                            borderColor: "divider",
-                            flexShrink: 0,
-                            maxHeight: 220,
-                            overflowY: "auto",
-                            scrollbarWidth: "thin",
-                        }}
-                    >
-                        {topMovesTable}
-                    </Box>
-                ) : null}
-
-                {/* 4. Settings header */}
+                {/* One scroll area for everything between the move controls
+                    and the action buttons, so expanding a settings section
+                    never squeezes it into a tiny box of its own. */}
                 <Box
                     sx={{
-                        px: 2,
-                        pt: 1.5,
-                        pb: 1,
-                        borderBottom: 1,
-                        borderColor: "divider",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        flexShrink: 0,
-                        cursor: "default",
-                    }}
-                >
-                    <Typography variant="subtitle1" fontWeight={500}>
-                        Analysis settings
-                    </Typography>
-                    {gameState.gameID &&
-                        analysisSessions &&
-                        analysisSessions.length > 0 &&
-                        setHistoryMenuAnchor && (
-                            <SavedAnalysesMenu
-                                sessions={analysisSessions}
-                                selectedId={selectedAnalysisSession ?? null}
-                                anchor={historyMenuAnchor ?? null}
-                                onOpen={setHistoryMenuAnchor}
-                                onClose={() => setHistoryMenuAnchor(null)}
-                                onSelect={(id) => {
-                                    void loadHistorySession?.(id);
-                                    setSelectedAnalysisSession?.(id);
-                                }}
-                            />
-                        )}
-                </Box>
-
-                {/* Settings content */}
-                <Box
-                    sx={{
-                        flex: 1,
-                        overflow: "auto",
+                        flex: "1 1 auto",
+                        minHeight: 0,
+                        overflowY: "auto",
+                        overscrollBehavior: "contain",
                         scrollbarWidth: "thin",
+                        scrollbarGutter: "stable",
                     }}
                 >
+                    {/* 2. Win Rate */}
+                    {gameState.aiView.showWinrateGraph && (
+                        <Box
+                            sx={{
+                                borderBottom: 1,
+                                borderColor: "divider",
+                                flexShrink: 0,
+                            }}
+                        >
+                            <WinRate {...winRateProps} />
+                        </Box>
+                    )}
+
+                    {/* 3. Top moves at this position */}
+                    {topMovesTable && currentResult?.top_moves?.length ? (
+                        <Box
+                            sx={{
+                                borderBottom: 1,
+                                borderColor: "divider",
+                            }}
+                        >
+                            {topMovesTable}
+                        </Box>
+                    ) : null}
+
+                    {/* 4. Settings header */}
+                    <Box
+                        sx={{
+                            px: 2,
+                            pt: 1.5,
+                            pb: 1,
+                            borderBottom: 1,
+                            borderColor: "divider",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            cursor: "default",
+                            position: "sticky",
+                            top: 0,
+                            zIndex: 1,
+                            bgcolor: "background.paper",
+                        }}
+                    >
+                        <Typography variant="subtitle1" fontWeight={500}>
+                            Analysis settings
+                        </Typography>
+                        {gameState.gameID &&
+                            analysisSessions &&
+                            analysisSessions.length > 0 &&
+                            setHistoryMenuAnchor && (
+                                <SavedAnalysesMenu
+                                    sessions={analysisSessions}
+                                    selectedId={selectedAnalysisSession ?? null}
+                                    anchor={historyMenuAnchor ?? null}
+                                    onOpen={setHistoryMenuAnchor}
+                                    onClose={() => setHistoryMenuAnchor(null)}
+                                    onSelect={(id) => {
+                                        void loadHistorySession?.(id);
+                                        setSelectedAnalysisSession?.(id);
+                                    }}
+                                />
+                            )}
+                    </Box>
+
+                    {/* Settings content */}
                     <AnalysisConfigFields
                         analysisConfig={gameState.draftAnalysisConfig}
                         setAnalysisConfig={(config: AnalysisConfig) =>

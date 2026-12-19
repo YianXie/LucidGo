@@ -235,7 +235,20 @@ const ConfigSection = ({
             defaultExpanded={defaultExpanded}
             disableGutters
             elevation={0}
+            slotProps={{
+                transition: {
+                    // Bring a section that opened below the fold into view,
+                    // e.g. Advanced at the bottom of the analysis panel.
+                    onEntered: (node: HTMLElement) =>
+                        node.parentElement?.scrollIntoView({
+                            block: "nearest",
+                            behavior: "smooth",
+                        }),
+                },
+            }}
             sx={{
+                // Clear the sticky "Analysis settings" header when scrolled.
+                scrollMarginTop: 56,
                 border: "1px solid",
                 borderColor: "divider",
                 "&:not(:last-child)": { borderBottom: 0 },
