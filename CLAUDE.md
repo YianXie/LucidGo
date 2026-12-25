@@ -50,6 +50,10 @@ npm run typecheck    # tsc --noEmit
 npm run test         # Jest (no test files exist yet — Jest is configured but unused)
 ```
 
+### Landing page (`site/`)
+
+Static page for lucidgo.org (plain HTML/CSS/JS, no build step, separate from `frontend/`). Preview with `python3 -m http.server -d site 8080`; `.github/workflows/pages.yml` deploys it to GitHub Pages on pushes to `main` that touch `site/`. The hero's numbers (`STEPS` in `site/main.js`) are recorded LucidTree output, not made up: re-record them rather than editing by hand.
+
 ## Architecture
 
 ### Stack

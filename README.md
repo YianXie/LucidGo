@@ -2,6 +2,8 @@
 
 LucidGo is an open-source web-application for visually analyzing Go games. You can see AI-powered move analysis in real-time, with vary configurations that the user can adjust freely.
 
+Website: [lucidgo.org](https://lucidgo.org)
+
 ## Overview
 
 Using Go AI is simple, but understanding the factors that affect its performance can be abstract. LucidGo aims to solve this issue by allowing users to adjust their own analysis configurations, such as the number of simulations in Monte Carlo Tree Search and the depth in MiniMax.
@@ -73,6 +75,10 @@ No `.env` file is needed. See [docs/installation.md](docs/installation.md) for t
 * `make test` – execute Django test suite
 * `make ci-local` – replicate CI pipeline locally (`scripts/ci-local.sh`)
 * `make clean` – prune caches and build artifacts
+
+### Landing page
+
+`site/` is the static page at [lucidgo.org](https://lucidgo.org): plain HTML, CSS and JavaScript with no build step. Preview it with `python3 -m http.server -d site 8080`. `.github/workflows/pages.yml` deploys it to GitHub Pages whenever `site/` changes on `main`.
 
 ## API Surface
 

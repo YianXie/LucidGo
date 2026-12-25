@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>LucidGo: review Go games with an AI you can tune</title>
+        <meta
+            name="description"
+            content="LucidGo is a free, open-source app for reviewing Go games with AI. Choose the engine, change how it searches, and see how its answer changes. Runs on your own computer."
+        />
+        <link rel="canonical" href="https://lucidgo.org/" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://lucidgo.org/" />
+        <meta property="og:title" content="LucidGo" />
+        <meta
+            property="og:description"
+            content="Review Go games with an AI you can tune. Free, open source, and runs on your own computer."
+        />
+        <meta property="og:image" content="https://lucidgo.org/images/og.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta
+            property="og:image:alt"
+            content="A Go board with an AI's five candidate moves marked in teal"
+        />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta
+            name="theme-color"
+            content="#f3f6f5"
+            media="(prefers-color-scheme: light)"
+        />
+        <meta
+            name="theme-color"
+            content="#15191a"
+            media="(prefers-color-scheme: dark)"
+        />
+        <link rel="icon" href="favicon.ico" sizes="32x32" />
+        <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+        <link
+            rel="preload"
+            href="fonts/schibsted-grotesk.woff2"
+            as="font"
+            type="font/woff2"
+            crossorigin
+        />
+        <link rel="stylesheet" href="style.css" />
+        <script src="main.js" defer></script>
+    </head>
+    <body>
+        <a class="skip" href="#main">Skip to content</a>
+
+        <header class="top wrap">
+            <a class="brand" href="/">
+                <svg
+                    viewBox="0 0 64 64"
+                    width="36"
+                    height="36"
+                    aria-hidden="true"
+                >
+                    <g fill="currentColor">
+                        <circle cx="52" cy="32" r="7.4" />
+                        <circle cx="46.14" cy="46.14" r="7.4" />
+                        <circle cx="32" cy="52" r="7.4" />
+                        <circle cx="17.86" cy="46.14" r="7.4" />
+                        <circle cx="12" cy="32" r="7.4" />
+                        <circle cx="17.86" cy="17.86" r="7.4" />
+                        <circle cx="32" cy="12" r="7.4" />
+                        <circle cx="46.14" cy="17.86" r="7.4" />
+                    </g>
+                    <circle class="brand-eye" cx="32" cy="32" r="6.5" />
+                </svg>
+                LucidGo
+            </a>
+            <nav aria-label="Main">
+                <a class="nav-section" href="#features">Features</a>
+                <a class="nav-section" href="#lucidtree">LucidTree</a>
+                <a class="nav-section" href="#run">Install</a>
+                <a href="https://github.com/YianXie/LucidGo">GitHub</a>
+            </nav>
+        </header>
+
+        <main id="main">
+            <section class="hero wrap">
+                <div class="intro">
+                    <h1>Watch a Go AI change its mind</h1>
+                    <p class="lead">
+                        LucidGo is a free, open-source app for reviewing Go
+                        games with AI. You choose the engine and how deeply it
+                        searches, and see how that changes the move it picks.
+                    </p>
+                    <p class="actions">
+                        <a
+                            class="button"
+                            href="https://github.com/YianXie/LucidGo"
+                            >View on GitHub</a
+                        >
+                        <a class="text-link" href="#run"
+                            >Run it on your computer</a
+                        >
+                    </p>
+                </div>
+
+                <div class="board">
+                    <svg
+                        id="board"
+                        viewBox="0 0 20 20"
+                        role="img"
+                        aria-label="A Go position after 30 moves, Black to play. The AI's candidate moves are listed in the table."
+                    ></svg>
+                </div>
+
+                <div class="search" id="search" hidden>
+                    <label for="visits" id="verdict"></label>
+                    <input
+                        id="visits"
+                        type="range"
+                        min="0"
+                        max="6"
+                        step="1"
+                        value="0"
+                    />
+                    <div class="scale" id="scale" aria-hidden="true"></div>
+                    <table>
+                        <caption class="visually-hidden">
+                            Best moves for Black at this search depth
+                        </caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Rank</th>
+                                <th scope="col">Move</th>
+                                <th scope="col">Black wins</th>
+                                <th scope="col">Visits</th>
+                            </tr>
+                        </thead>
+                        <tbody id="moves"></tbody>
+                    </table>
+                    <p class="note">
+                        Black to play. A visit is one line the AI reads out.
+                        These are real results, recorded from LucidTree using
+                        its KataGo engine with a small network.
+                    </p>
+                </div>
+            </section>
+
+            <section class="features wrap" id="features">
+                <h2>Load a game and look inside the analysis</h2>
+                <picture>
+                    <source
+                        srcset="images/analyze-dark.webp"
+                        media="(prefers-color-scheme: dark)"
+                    />
+                    <img
+                        src="images/analyze-light.webp"
+                        width="2000"
+                        height="1292"
+                        loading="lazy"
+                        alt="The LucidGo Analyze page at move 45 of Ke Jie against AlphaGo, with suggested moves and territory on the board, a win rate graph, a table of top moves and the analysis settings"
+                    />
+                </picture>
+                <dl>
+                    <div>
+                        <dt>Review your games</dt>
+                        <dd>
+                            Open an SGF file and step through it with top moves,
+                            win rates and likely follow-ups at every position.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Tune the AI</dt>
+                        <dd>
+                            Change the engine, algorithm, number of simulations,
+                            rules, komi and more, then run it again.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Compare results</dt>
+                        <dd>
+                            Put two to five games, or the same game under
+                            different settings, on one board and one graph.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Play, or just watch</dt>
+                        <dd>
+                            Take on the AI as Black or White, or give each side
+                            its own engine and let them play each other.
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="engine" id="lucidtree">
+                <div class="wrap">
+                    <div class="engine-intro">
+                        <h2>LucidTree does the thinking</h2>
+                        <p>
+                            LucidGo is the board you see.
+                            <a href="https://github.com/YianXie/LucidTree"
+                                >LucidTree</a
+                            >
+                            is the open-source Go engine behind it, with its own
+                            neural networks trained on professional games and
+                            KataGo self-play. Both run on your computer and talk
+                            over a local API.
+                        </p>
+                    </div>
+
+                    <ol class="sequence">
+                        <li>
+                            <h3>LucidGo sends the position</h3>
+                            <p>
+                                The moves so far go to LucidTree along with your
+                                settings.
+                            </p>
+                        </li>
+                        <li>
+                            <h3>A network reads the board</h3>
+                            <p>
+                                It suggests promising moves and estimates who is
+                                ahead.
+                            </p>
+                        </li>
+                        <li>
+                            <h3>A search tests the ideas</h3>
+                            <p>
+                                It plays out the suggestions, spending more time
+                                on the ones that hold up.
+                            </p>
+                        </li>
+                        <li>
+                            <h3>LucidGo draws the answer</h3>
+                            <p>
+                                Ranked moves and win rates come back and appear
+                                on the board.
+                            </p>
+                        </li>
+                    </ol>
+
+                    <h3 class="methods-title">Four ways to analyze</h3>
+                    <dl class="methods">
+                        <div>
+                            <dt>Neural network</dt>
+                            <dd>
+                                The network's first instinct, with no search.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Monte Carlo tree search</dt>
+                            <dd>
+                                The network guides a search over as many
+                                simulations as you allow.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Minimax</dt>
+                            <dd>
+                                The classic approach: look a few moves ahead and
+                                assume the best reply.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>KataGo</dt>
+                            <dd>
+                                If you have it installed, LucidTree can run it
+                                too, adding score and territory estimates.
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+            </section>
+
+            <section class="run wrap" id="run">
+                <div>
+                    <h2>Run it on your computer</h2>
+                    <p>
+                        There is no account and no hosted version. Your games
+                        and settings stay on your machine.
+                    </p>
+                    <p>
+                        You need <a href="https://git-scm.com/">git</a>,
+                        <a href="https://docs.astral.sh/uv/">uv</a> and
+                        <a href="https://nodejs.org/">Node.js</a> 22.12 or
+                        newer. Setup also downloads LucidTree and its models.
+                    </p>
+                </div>
+                <div class="commands">
+                    <pre
+                        tabindex="0"
+                        aria-label="Setup commands"
+                    ><code id="commands">git clone https://github.com/YianXie/LucidGo
+cd LucidGo
+make setup
+make run-all</code></pre>
+                    <button type="button" id="copy" hidden>
+                        Copy commands
+                    </button>
+                    <p>
+                        LucidGo then opens at
+                        <code>http://localhost:5173</code>.
+                    </p>
+                </div>
+            </section>
+        </main>
+
+        <footer class="wrap">
+            <p>LucidGo is free software under the MIT License.</p>
+            <nav aria-label="Project links">
+                <a href="https://github.com/YianXie/LucidGo"
+                    >LucidGo on GitHub</a
+                >
+                <a href="https://github.com/YianXie/LucidTree"
+                    >LucidTree on GitHub</a
+                >
+                <a href="https://github.com/YianXie/LucidGo/issues"
+                    >Report an issue</a
+                >
+            </nav>
+        </footer>
+    </body>
+</html>
