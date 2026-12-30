@@ -481,6 +481,8 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 canvasContext.closePath();
             }
 
+            // Stones drawn earlier may have left another colour.
+            canvasContext.fillStyle = "black";
             for (const [row, col] of STAR_POINTS[boardSize] ?? []) {
                 const [x, y] = boardToCanvasCoords(row, col);
                 canvasContext.beginPath();
