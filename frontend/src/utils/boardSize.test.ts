@@ -21,6 +21,12 @@ const withModel = (model: string, algorithm = "nn"): AnalysisConfig => ({
     ...config,
     general: { ...config.general, model, algorithm },
 });
+// What an up-to-date LucidTree reports, and one without a 9x9 network.
+const models = {
+    defaults: { "19": "v3", "9": "v3-9x9" },
+    boardSizes: { v2: 19, v3: 19, "v3-9x9": 9 },
+};
+const oldModels = { defaults: {}, boardSizes: {} };
 const game = (size: number | null, moves: GameMove[] = []): GameData => ({
     size,
     moves,
@@ -50,13 +56,40 @@ describe("boardSizeOf", () => {
 });
 
 describe("the engine for a board size", () => {
-    test("9x9 switches LucidTree's own engines to KataGo's search", () => {
+    test("9x9 uses LucidTree's default model for the size", () => {
+        for (const model of ["", "v3"]) {
+            const { general } = withEngineForSize(
+                withModel(model, "mcts"),
+                9,
+                models
+            );
+            expect(general.model).toBe("");
+            expect(general.algorithm).toBe("mcts");
+        }
+    });
+
+    test("a model trained on the size is kept, and dropped on another", () => {
+        const own = withModel("v3-9x9");
+        expect(withEngineForSize(own, 9, models)).toBe(own);
+        expect(withEngineForSize(own, 19, models).general.model).toBe("");
+    });
+
+    test("9x9 replaces MiniMax with the tree search", () => {
+        const { general } = withEngineForSize(
+            withModel("", "minimax"),
+            9,
+            models
+        );
+        expect(general.algorithm).toBe("mcts");
+    });
+
+    test("9x9 falls back to KataGo's search without a 9x9 network", () => {
         for (const own of [
             withModel(""),
             withModel("v3", "mcts"),
             withModel("", "minimax"),
         ]) {
-            const { general } = withEngineForSize(own, 9);
+            const { general } = withEngineForSize(own, 9, oldModels);
             expect(general.model).toBe("katago");
             expect(general.algorithm).toBe("mcts");
         }
@@ -64,16 +97,20 @@ describe("the engine for a board size", () => {
 
     test("9x9 keeps a KataGo config as it is", () => {
         const raw = withModel("katago", "nn");
-        expect(withEngineForSize(raw, 9)).toBe(raw);
+        expect(withEngineForSize(raw, 9, models)).toBe(raw);
     });
 
     test("19x19 keeps every config as it is", () => {
         const own = withModel("v3");
-        expect(withEngineForSize(own, 19)).toBe(own);
+        expect(withEngineForSize(own, 19, models)).toBe(own);
     });
 
     test("a loaded game sets both its komi and an engine that can play it", () => {
-        const { general } = configForGame(config, { ...game(9), komi: 7 });
+        const { general } = configForGame(
+            config,
+            { ...game(9), komi: 7 },
+            oldModels
+        );
         expect(general.komi).toBe(7);
         expect(general.model).toBe("katago");
     });

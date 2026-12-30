@@ -56,7 +56,7 @@ make setup     # install everything, clone LucidTree next to LucidGo, download t
 make run-all   # start all three servers; opens http://localhost:5173
 ```
 
-`make setup` is safe to re-run. It clones [LucidTree](https://github.com/YianXie/LucidTree) into `../LucidTree` (set `LUCIDTREE_DIR=/path/to/LucidTree` to use another checkout), creates a local SQLite database, and downloads the v1, v2 and v3 model checkpoints (about 20 MB each) from [Hugging Face](https://huggingface.co/YianXie/LucidTree).
+`make setup` is safe to re-run. It clones [LucidTree](https://github.com/YianXie/LucidTree) into `../LucidTree` (set `LUCIDTREE_DIR=/path/to/LucidTree` to use another checkout), creates a local SQLite database, and downloads the v1, v2, v3 and v3-9x9 model checkpoints (about 20 MB each) from [Hugging Face](https://huggingface.co/YianXie/LucidTree).
 
 `make run-all` runs the frontend (`:5173`), the backend (`:8000`) and LucidTree (`:9000`) in one terminal; Ctrl-C stops them all. There are no accounts or logins: saved games and settings are stored only in `backend/db.sqlite3`.
 

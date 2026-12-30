@@ -1,4 +1,5 @@
 import { BOARD_SIZE, SUPPORTED_BOARD_SIZES } from "@/constants";
+import type { AvailableModels } from "@/hooks/useAvailableModels";
 import {
     AiViewSettings,
     AnalysisConfig,
@@ -64,24 +65,56 @@ export const boardSizeOf = (gameData: GameData | null | undefined): number => {
     return size !== null && isSupportedBoardSize(size) ? size : BOARD_SIZE;
 };
 
+/** What LucidTree reports about which model plays which board size. */
+export type ModelSizes = Pick<AvailableModels, "defaults" | "boardSizes">;
+
 /**
- * The config with an engine that can play this board size. LucidTree's own
- * networks only know 19x19, so any other size is analyzed with KataGo.
+ * Whether a LucidTree model ("" = its default) can analyze this board size.
+ * Models LucidTree says nothing about (older versions) know 19x19 only.
+ */
+export const modelPlaysSize = (
+    model: string,
+    boardSize: number,
+    { defaults, boardSizes }: ModelSizes
+): boolean =>
+    model === ""
+        ? boardSize === BOARD_SIZE || String(boardSize) in defaults
+        : (boardSizes[model] ?? BOARD_SIZE) === boardSize;
+
+/**
+ * The config with an engine that can play this board size: the chosen one if
+ * it can, else LucidTree's default model for the size, else KataGo. MiniMax
+ * only plays 19x19, so other sizes use the tree search instead.
  */
 export const withEngineForSize = (
     analysisConfig: AnalysisConfig,
-    boardSize: number
-): AnalysisConfig =>
-    boardSize === BOARD_SIZE || isKataGo(analysisConfig)
+    boardSize: number,
+    models: ModelSizes
+): AnalysisConfig => {
+    if (isKataGo(analysisConfig)) return analysisConfig;
+    const { general } = analysisConfig;
+    const chosen = general.model ?? "";
+    const model = modelPlaysSize(chosen, boardSize, models) ? chosen : "";
+    if (!modelPlaysSize(model, boardSize, models)) {
+        return withKataGo(analysisConfig);
+    }
+    const algorithm =
+        boardSize !== BOARD_SIZE && general.algorithm === "minimax"
+            ? "mcts"
+            : general.algorithm;
+    return model === chosen && algorithm === general.algorithm
         ? analysisConfig
-        : withKataGo(analysisConfig);
+        : { ...analysisConfig, general: { ...general, model, algorithm } };
+};
 
 /** The config to analyze a loaded game with: its komi, and its board size. */
 export const configForGame = (
     analysisConfig: AnalysisConfig,
-    gameData: GameData | null
+    gameData: GameData | null,
+    models: ModelSizes
 ): AnalysisConfig =>
     withEngineForSize(
         withGameKomi(analysisConfig, gameData),
-        boardSizeOf(gameData)
+        boardSizeOf(gameData),
+        models
     );
