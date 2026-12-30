@@ -9,6 +9,7 @@ import WinRate from "@/components/board/WinRate";
 import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
 import { ANALYSIS_RIGHT_PANEL_WIDTH } from "@/constants";
 import { ANIMATION_MS } from "@/constants";
+import { fetchModels } from "@/hooks/useAvailableModels";
 import {
     type AiViewSettings,
     type AnalysisConfig,
@@ -18,7 +19,7 @@ import {
     type HistoryAnalysisSession,
 } from "@/types/game";
 import { isKataGo, sanitizeAnalysisConfig } from "@/utils/analysisConfig";
-import { boardSizeOf } from "@/utils/board";
+import { shownBoardSize, withEngineForSize } from "@/utils/board";
 import { positionSummary } from "@/utils/position";
 import { movesToSgf } from "@/utils/sgf";
 import BookmarkIcon from "@mui/icons-material/Bookmark";
@@ -469,19 +470,39 @@ const Game = ({
                                 source: "sample",
                             })
                         }
-                        onLive={(userColor) => {
+                        newGameSize={gameState.newGameSize}
+                        onNewGameSizeChange={(size) =>
+                            updateGame({ newGameSize: size })
+                        }
+                        onLive={async (userColor) => {
                             const liveData: GameData = {
                                 komi: gameState.draftAnalysisConfig.general
                                     .komi,
                                 moves: [],
-                                size: 19,
+                                size: gameState.newGameSize,
                                 players:
                                     userColor === "B"
                                         ? { black: "You", white: "AI" }
                                         : { black: "AI", white: "You" },
                                 winner: "Unknown",
                             };
+                            // The AI needs an engine that plays this size.
+                            updateGame({ loading: true, loadedValue: null });
+                            const models = await fetchModels();
+                            const forSize = (config: AnalysisConfig) =>
+                                withEngineForSize(
+                                    config,
+                                    gameState.newGameSize,
+                                    models
+                                );
                             updateGame({
+                                loading: false,
+                                analysisConfig: forSize(
+                                    gameState.analysisConfig
+                                ),
+                                draftAnalysisConfig: forSize(
+                                    gameState.draftAnalysisConfig
+                                ),
                                 gameData: liveData,
                                 currentMoveIndex: 0,
                                 live: true,
@@ -690,7 +711,7 @@ const Game = ({
                                 draftAnalysisConfig: config,
                             })
                         }
-                        boardSize={boardSizeOf(gameState.gameData)}
+                        boardSize={shownBoardSize(gameState)}
                     />
                 </Box>
 

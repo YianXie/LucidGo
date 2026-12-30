@@ -8,6 +8,7 @@ import {
     GTP_LETTERS,
     POST_ANALYSIS_URL,
     STAR_POINTS,
+    SUPPORTED_BOARD_SIZES,
 } from "@/constants";
 import {
     type AnalysisConfig,
@@ -34,6 +35,8 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import Board from "@sabaki/go-board";
 import {
@@ -70,6 +73,9 @@ type GameBoardProps = {
     setCurrentMoveIndex: (move: number) => void;
     onSourceChange: (source: GameSource) => void;
     onViewSample: () => void;
+    /** The board size for the sample and Play with AI, before a game starts. */
+    newGameSize?: number;
+    onNewGameSizeChange?: (size: number) => void;
     /** Start a game against the AI, playing the given colour. */
     onLive: (userColor: "B" | "W") => void;
     onFileChange: (file: File | null | undefined) => void;
@@ -128,6 +134,8 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             setCurrentMoveIndex,
             onSourceChange,
             onViewSample,
+            newGameSize = BOARD_SIZE,
+            onNewGameSizeChange,
             onLive,
             onFileChange,
             showRecommendedMoves = true,
@@ -142,7 +150,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         },
         ref
     ) {
-        const boardSize = boardSizeOf(gameData);
+        const boardSize = gameData ? boardSizeOf(gameData) : newGameSize;
         const canvasSize = 800;
         const {
             padding,
@@ -1257,14 +1265,15 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             const request = buildAIMoveRequest(
                 analysisConfig,
                 gtpMoves,
-                AIColor
+                AIColor,
+                boardSize
             );
             try {
                 const { data } = await postWithRateLimitRetry<AnalysisResult>(
                     POST_ANALYSIS_URL,
                     request
                 );
-                return parseAIMoveReply(data, AIColor);
+                return parseAIMoveReply(data, AIColor, boardSize);
             } catch (error) {
                 console.error("Error while getting AI move:", error);
                 return { kind: "error", message: getErrorMessage(error) };
@@ -1466,6 +1475,41 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                             }}
                             accept={".sgf"}
                         />
+                        {onNewGameSizeChange && (
+                            <Stack
+                                direction="row"
+                                spacing={1}
+                                alignItems="center"
+                                sx={{ mt: 2 }}
+                            >
+                                <Typography variant="body2">
+                                    Board size
+                                </Typography>
+                                <ToggleButtonGroup
+                                    exclusive
+                                    size="small"
+                                    color="primary"
+                                    value={newGameSize}
+                                    onChange={(_, size: number | null) => {
+                                        // null: the selected size was clicked.
+                                        if (size !== null)
+                                            onNewGameSizeChange(size);
+                                    }}
+                                    aria-label="Board size"
+                                    sx={{ bgcolor: "background.paper" }}
+                                >
+                                    {SUPPORTED_BOARD_SIZES.map((size) => (
+                                        <ToggleButton
+                                            key={size}
+                                            value={size}
+                                            sx={{ px: 1.5, py: 0.25 }}
+                                        >
+                                            {size}×{size}
+                                        </ToggleButton>
+                                    ))}
+                                </ToggleButtonGroup>
+                            </Stack>
+                        )}
                         <Link
                             component="button"
                             onClick={onViewSample}
@@ -1476,20 +1520,14 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                                 alignItems: "center",
                                 gap: 0.5,
                                 cursor: "pointer",
-                                mt: 2,
                                 "&:hover": {
                                     color: "primary.dark",
                                 },
                             }}
                         >
-                            View a sample
+                            View a {newGameSize}×{newGameSize} sample
                         </Link>
-                        <Stack
-                            direction="row"
-                            spacing={1}
-                            alignItems="center"
-                            sx={{ mt: 2 }}
-                        >
+                        <Stack direction="row" spacing={1} alignItems="center">
                             <Typography variant="body2">
                                 Play the AI as
                             </Typography>

@@ -79,18 +79,18 @@ Two Django apps under `backend/`:
 
 ### Key API Endpoints
 
-| Method      | Path                              | Purpose                                      |
-| ----------- | --------------------------------- | -------------------------------------------- |
-| GET/PUT     | `/api/settings/`                  | The `UserSettings` record (analysis config + general settings) |
-| GET         | `/api/health/`                    | Health check                                 |
-| POST        | `/api/get-game-data/`             | Parse SGF file                               |
-| GET         | `/api/models/`                    | Proxy LucidTree's model list (settings picker) |
-| POST        | `/api/analyze/`                   | Proxy analysis to LucidTree                  |
-| POST        | `/api/winrate/`                   | Proxy winrate computation to LucidTree       |
-| GET/POST    | `/api/games/`                     | List / create `Game` objects                 |
-| GET/PATCH/DELETE | `/api/games/<uuid>/`         | Retrieve, rename (`{"name": ...}`) or delete a `Game` |
-| POST        | `/api/games/<uuid>/analyses/`     | Create or overwrite an `AnalysisSession`     |
-| GET/DELETE  | `/api/games/<uuid>/analyses/<uuid>/` | Retrieve or delete an `AnalysisSession`   |
+| Method           | Path                                 | Purpose                                                        |
+| ---------------- | ------------------------------------ | -------------------------------------------------------------- |
+| GET/PUT          | `/api/settings/`                     | The `UserSettings` record (analysis config + general settings) |
+| GET              | `/api/health/`                       | Health check                                                   |
+| POST             | `/api/get-game-data/`                | Parse SGF file                                                 |
+| GET              | `/api/models/`                       | Proxy LucidTree's model list (settings picker)                 |
+| POST             | `/api/analyze/`                      | Proxy analysis to LucidTree                                    |
+| POST             | `/api/winrate/`                      | Proxy winrate computation to LucidTree                         |
+| GET/POST         | `/api/games/`                        | List / create `Game` objects                                   |
+| GET/PATCH/DELETE | `/api/games/<uuid>/`                 | Retrieve, rename (`{"name": ...}`) or delete a `Game`          |
+| POST             | `/api/games/<uuid>/analyses/`        | Create or overwrite an `AnalysisSession`                       |
+| GET/DELETE       | `/api/games/<uuid>/analyses/<uuid>/` | Retrieve or delete an `AnalysisSession`                        |
 
 ### Frontend Routes
 
@@ -145,9 +145,9 @@ Go moves are stored internally as `[row, col]` pairs but the LucidTree API uses 
 
 ### Non-Obvious Constraints
 
-- **Board sizes are 9×9 and 19×19** (`SUPPORTED_BOARD_SIZES`); other SGF sizes are refused at upload with a toast. The size is the game's own (`boardSizeOf(gameData)`, 19 as fallback), so pass it on instead of using `BOARD_SIZE`: to the request builders (`board_size`), `parseGtpBoardPoint` and `AnalysisConfigFields`. `boardGeometry` places the points on the canvas. Play with AI and Self-play are 19×19 only.
+- **Board sizes are 9×9 and 19×19** (`SUPPORTED_BOARD_SIZES`); other SGF sizes are refused at upload with a toast. The size is the game's own (`boardSizeOf(gameData)`, 19 as fallback), so pass it on instead of using `BOARD_SIZE`: to the request builders (`board_size`), `parseGtpBoardPoint` and `AnalysisConfigFields`. `boardGeometry` places the points on the canvas. Self-play is 19×19 only. An empty board's `GameState.newGameSize` (the Board size toggle) picks the sample (`SGF_SAMPLES`) and the Play with AI size; `shownBoardSize` is the size to use while there may be no game yet.
 - **Each LucidTree network plays one size.** `/api/models/` reports `defaults` (model per board size) and `board_sizes` (what each model was trained on). Loading a game goes through `configForGame(config, gameData, models)` with `await fetchModels()`: the game's komi, and an engine for its size: the chosen model if it was trained on it, else LucidTree's default for the size (v3-9x9 on 9×9), else KataGo's search. `modelPlaysSize` also decides which models the engine picker disables. MiniMax is 19×19 only. Compare refuses games of different sizes.
-- **`analysisData` index semantics.** Index `i` in `analysisData` represents the board state *after* move `i` has been played (0 = empty board). Off-by-one errors here cause the wrong position to be sent to LucidTree.
+- **`analysisData` index semantics.** Index `i` in `analysisData` represents the board state _after_ move `i` has been played (0 = empty board). Off-by-one errors here cause the wrong position to be sent to LucidTree.
 - **`AnalysisConfig` is not auto-propagated.** When a user updates their default config in Settings, it applies to newly created boards only. Existing `GameState` entries in the current session keep their old config.
 
 ## Environment Variables

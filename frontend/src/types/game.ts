@@ -68,6 +68,11 @@ export interface GameState {
     loading: boolean;
     source: GameSource;
     live: boolean;
+    /**
+     * The board size picked before a game starts, for the sample and Play
+     * with AI. Once a game is loaded, its own size counts (boardSizeOf).
+     */
+    newGameSize: number;
     loadedValue: number | null;
     /** What the loading overlay says (e.g. "Analyzing move 12 of 200"). */
     loadingLabel?: string | null;

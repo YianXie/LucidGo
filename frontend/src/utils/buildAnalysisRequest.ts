@@ -109,7 +109,8 @@ const withMoveTemperature = <T extends { params: object }>(
 export const buildAIMoveRequest = (
     analysisConfig: AnalysisConfig,
     moves: [string, string][],
-    toPlay: string
+    toPlay: string,
+    boardSize: number = BOARD_SIZE
 ) =>
     withMoveTemperature(
         buildAnalysisRequest(
@@ -126,7 +127,8 @@ export const buildAIMoveRequest = (
                 },
             },
             moves,
-            toPlay
+            toPlay,
+            boardSize
         ),
         analysisConfig
     );

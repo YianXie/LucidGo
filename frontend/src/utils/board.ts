@@ -28,6 +28,7 @@ export function defaultBoard(analysisConfig: AnalysisConfig): GameState {
         loading: false,
         source: "none",
         live: false,
+        newGameSize: BOARD_SIZE,
         loadedValue: null,
         analysisConfig: analysisConfig,
         draftAnalysisConfig: analysisConfig,
@@ -64,6 +65,11 @@ export const boardSizeOf = (gameData: GameData | null | undefined): number => {
     const size = gameData?.size ?? null;
     return size !== null && isSupportedBoardSize(size) ? size : BOARD_SIZE;
 };
+
+/** The size a board shows: its game's, or the one picked for the next game. */
+export const shownBoardSize = (
+    board: Pick<GameState, "gameData" | "newGameSize">
+): number => (board.gameData ? boardSizeOf(board.gameData) : board.newGameSize);
 
 /** What LucidTree reports about which model plays which board size. */
 export type ModelSizes = Pick<AvailableModels, "defaults" | "boardSizes">;
