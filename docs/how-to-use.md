@@ -11,10 +11,10 @@ LucidGo's pages are in the navigation bar on the left (behind the menu button at
 ## Loading a game
 
 1. Open the **Analyze** page.
-2. Drop an SGF file on the board, click it to choose a file, or click **View a sample** to load a built-in game.
+2. Drop an SGF file on the board, click it to choose a file, or click **View a … sample** to load a built-in game. **Board size** (9×9 or 19×19) picks which sample opens.
 3. The board opens at the start of the game. Its name, players, komi and result appear above the board.
 
-LucidGo opens 19x19 and 9x9 games. A 9x9 game is analyzed with LucidTree's 9x9 network (v3-9x9), or with KataGo if that is your chosen engine. If LucidTree doesn't have the 9x9 network, the board switches to KataGo, which must be [installed](/docs/installation). v3-9x9 assumes komi 6.5 and Chinese rules, so its win rates can be off for other games. Playing the AI and Self-play are 19x19 only.
+LucidGo opens 19x19 and 9x9 games. A 9x9 game is analyzed with LucidTree's 9x9 network (v3-9x9), or with KataGo if that is your chosen engine. If LucidTree doesn't have the 9x9 network, the board switches to KataGo, which must be [installed](/docs/installation). v3-9x9 assumes komi 6.5 and Chinese rules, so its win rates can be off for other games. Playing the AI works on both sizes; Self-play is 19x19 only.
 
 ## Moving through a game
 
@@ -45,7 +45,7 @@ If you changed a setting in the panel, the buttons use your changes. **Save sett
 
 ## Playing against the AI
 
-1. On an empty board, choose **Black** or **White** under "Play the AI as".
+1. On an empty board, pick the **Board size** (9×9 or 19×19), then choose **Black** or **White** beside "Play the AI as". The size can't change once the game has started.
 2. Click a point to play. The AI answers with the board's analysis settings.
 3. Use **Undo** to take back your last move, **Pass** to pass, or **Resign**. Two passes in a row end the game.
 

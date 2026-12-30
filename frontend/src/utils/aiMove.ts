@@ -17,7 +17,8 @@ export type AIMoveResult =
  */
 export const parseAIMoveReply = (
     data: AnalysisResult | null | undefined,
-    color: "B" | "W"
+    color: "B" | "W",
+    boardSize: number = BOARD_SIZE
 ): AIMoveResult => {
     const reply = data?.top_moves?.[0]?.move?.trim();
     if (!reply) return { kind: "error" };
@@ -29,8 +30,8 @@ export const parseAIMoveReply = (
         !Number.isInteger(col) ||
         row < 0 ||
         col < 0 ||
-        row >= BOARD_SIZE ||
-        col >= BOARD_SIZE
+        row >= boardSize ||
+        col >= boardSize
     ) {
         return { kind: "error" };
     }

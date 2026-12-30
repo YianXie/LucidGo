@@ -8,11 +8,11 @@ The AI is [LucidTree](https://github.com/YianXie/LucidTree), a custom Go engine 
 
 ## What it can do
 
-- **Review games**: Load an SGF file (or the built-in sample) and step through it with the buttons or the arrow keys.
+- **Review games**: Load an SGF file (or a built-in 9x9 or 19x19 sample) and step through it with the buttons or the arrow keys.
 - **Analyze positions**: Get the AI's ranked candidate moves with win rates, visits and policy, on the board and in a table.
 - **Win rate graph**: See how Black's winning chances shift across the game, and click the graph to jump to a move.
 - **Try variations**: Click the board to try your own moves from any position without changing the game.
-- **Play with AI**: Play a game against LucidTree (or KataGo) as Black or White, then review it.
+- **Play with AI**: Play a game against LucidTree (or KataGo) as Black or White, on a 9x9 or 19x19 board, then review it.
 - **Self-play**: Watch two AI configurations play each other, then save the game or open it for analysis.
 - **Compare**: Overlay the analysis of several boards of the same game, for example two engines or two settings.
 - **Saved games**: Keep games and their analysis, then search, rename, download or delete them.

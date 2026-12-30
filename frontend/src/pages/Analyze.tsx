@@ -11,7 +11,7 @@ import {
     GET_GAME_DATA_URL,
     POST_ANALYSIS_URL,
     POST_WINRATE_URL,
-    SGF_SAMPLE,
+    SGF_SAMPLES,
 } from "@/constants";
 import { ANIMATION_MS } from "@/constants";
 import { useSettings } from "@/contexts/SettingsContext";
@@ -40,6 +40,7 @@ import {
     configForGame,
     defaultBoard,
     isSupportedBoardSize,
+    shownBoardSize,
 } from "@/utils/board";
 import {
     buildAnalysisRequest,
@@ -244,7 +245,7 @@ const Analyze = () => {
             if (board.gameData || board.loading) return;
 
             if (board.source === "sample") {
-                getGameData(SGF_SAMPLE, i);
+                getGameData(SGF_SAMPLES[board.newGameSize], i);
             } else if (board.source === "file" && board.file) {
                 updateGame(i, { loading: true, loadedValue: null });
                 const reader = new FileReader();
@@ -1085,7 +1086,7 @@ const Analyze = () => {
                                 draftAnalysisConfig: config,
                             })
                         }
-                        boardSize={boardSizeOf(settingsBoard.gameData)}
+                        boardSize={shownBoardSize(settingsBoard)}
                     />
                 </Box>
                 <AnalysisActionButtons
