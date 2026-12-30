@@ -7,7 +7,6 @@ import SavedAnalysesMenu from "@/components/board/SavedAnalysesMenu";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
 import {
-    BOARD_SIZE,
     GAMES_URL,
     GET_GAME_DATA_URL,
     POST_ANALYSIS_URL,
@@ -35,7 +34,12 @@ import {
 import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { describeSessionConfig } from "@/utils/analysisSession";
 import { analyzeAllMessage, analyzeAllPositions } from "@/utils/analyzeAll";
-import { defaultBoard, withGameKomi } from "@/utils/board";
+import {
+    boardSizeOf,
+    configForGame,
+    defaultBoard,
+    isSupportedBoardSize,
+} from "@/utils/board";
 import {
     buildAnalysisRequest,
     buildWinrateRequest,
@@ -176,8 +180,8 @@ const Analyze = () => {
                     newBoard.source = "file";
                     newBoard.live = false;
                     newBoard.loadedValue = 0;
-                    // The saved game's own komi (BUG-Yian-04).
-                    newBoard.analysisConfig = withGameKomi(
+                    // The saved game's own komi (BUG-Yian-04) and board size.
+                    newBoard.analysisConfig = configForGame(
                         userSettings.analysis_config,
                         data.game_data
                     );
@@ -342,11 +346,16 @@ const Analyze = () => {
             const { data } = await api.post<GameData>(GET_GAME_DATA_URL, {
                 sgf_file_data: SGFContent,
             });
-            if (data.size === null || data.size != BOARD_SIZE) {
-                throw new Error("Invalid board size");
+            if (!isSupportedBoardSize(data.size)) {
+                toast.error(
+                    `This game is ${data.size}x${data.size}. LucidGo opens 9x9 and 19x19 games.`
+                );
+                updateGame(gameIndex, { source: "none", file: null });
+                return;
             }
 
-            // Analyze with the komi the game was played with (BUG-Yian-04).
+            // Analyze with the komi the game was played with (BUG-Yian-04),
+            // and an engine that can play its board size.
             setGames((prev) =>
                 prev.map((board, i) =>
                     i === gameIndex
@@ -355,11 +364,11 @@ const Analyze = () => {
                               gameData: data,
                               currentMoveIndex: 0,
                               sgfContent: SGFContent,
-                              analysisConfig: withGameKomi(
+                              analysisConfig: configForGame(
                                   board.analysisConfig,
                                   data
                               ),
-                              draftAnalysisConfig: withGameKomi(
+                              draftAnalysisConfig: configForGame(
                                   board.draftAnalysisConfig,
                                   data
                               ),
@@ -395,7 +404,12 @@ const Analyze = () => {
             moveIndex,
             gameData.setup_stones
         );
-        const request = buildAnalysisRequest(analysisConfig, pastMoves, toPlay);
+        const request = buildAnalysisRequest(
+            analysisConfig,
+            pastMoves,
+            toPlay,
+            boardSizeOf(gameData)
+        );
         const { data } = await postWithRateLimitRetry<AnalysisResult>(
             POST_ANALYSIS_URL,
             request,
@@ -421,7 +435,11 @@ const Analyze = () => {
             gameData.setup_stones
         );
 
-        const request = buildWinrateRequest(pastMoves, config);
+        const request = buildWinrateRequest(
+            pastMoves,
+            config,
+            boardSizeOf(gameData)
+        );
         try {
             const { data } = await postWithRateLimitRetry<WinrateResult>(
                 POST_WINRATE_URL,
@@ -1060,6 +1078,7 @@ const Analyze = () => {
                                 draftAnalysisConfig: config,
                             })
                         }
+                        boardSize={boardSizeOf(settingsBoard.gameData)}
                     />
                 </Box>
                 <AnalysisActionButtons

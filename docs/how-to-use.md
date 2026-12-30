@@ -14,7 +14,7 @@ LucidGo's pages are in the navigation bar on the left (behind the menu button at
 2. Drop an SGF file on the board, click it to choose a file, or click **View a sample** to load a built-in game.
 3. The board opens at the start of the game. Its name, players, komi and result appear above the board.
 
-Only 19x19 games are supported.
+LucidGo opens 19x19 and 9x9 games. A 9x9 game is analyzed with KataGo, which must be [installed](/docs/installation), because LucidTree's own networks only know 19x19. Its board switches to KataGo by itself. Playing the AI and Self-play are 19x19 only.
 
 ## Moving through a game
 
@@ -74,7 +74,7 @@ The same settings appear in each board's panel and, as the defaults for new boar
 ### General
 
 **Engine**
-Which engine analyzes. v1, v2 and v3 are versions of LucidTree's own neural network; **Default** follows LucidTree's main model. **KataGo** is a much stronger open-source engine that LucidTree runs for you when it is installed on your computer; it also reports the score lead and territory.
+Which engine analyzes. v1, v2 and v3 are versions of LucidTree's own neural network; **Default** follows LucidTree's main model. **KataGo** is a much stronger open-source engine that LucidTree runs for you when it is installed on your computer; it also reports the score lead and territory. For a 9x9 game, KataGo is the only choice.
 
 **Algorithm**
 

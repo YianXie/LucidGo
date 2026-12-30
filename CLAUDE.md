@@ -13,7 +13,7 @@ All top-level `make` targets coordinate both backend and frontend:
 ```bash
 make setup       # One-time local setup (scripts/setup.sh): clone ../LucidTree if missing, install all three, migrate, download LucidTree checkpoints
 make install     # uv sync --dev (backend) + npm install (frontend)
-make test        # Django test suite
+make test        # Django test suite + Jest
 make lint        # ruff check + eslint
 make format      # ruff format + isort + prettier
 make security    # pip-audit + bandit + npm audit
@@ -47,7 +47,7 @@ npm run dev          # Dev server at http://localhost:5173
 npm run build        # Type-check + production build
 npm run lint         # ESLint
 npm run typecheck    # tsc --noEmit
-npm run test         # Jest (no test files exist yet — Jest is configured but unused)
+npm run test         # Jest (src/**/*.test.ts; jest.transform.cjs compiles them with the project's own typescript)
 ```
 
 ### Landing page (`site/`)
@@ -137,7 +137,7 @@ Two Django apps under `backend/`:
 
 `AnalysisConfig` (defined in `frontend/src/types/game.ts`) has five sections: `general` (algorithm, rules, komi, `model`), `nn` (neural net params), `mcts` (simulations, c_puct, dirichlet), `minimax` (depth, use_alpha_beta), `output` (top_moves count, include_policy/winrate/visits). `frontend/src/utils/buildAnalysisRequest.ts` constructs the LucidTree request from this config and the current board state. `general.model` is a LucidTree checkpoint name sent as `params.model` on both `/analyze/` and `/winrate/`; `""` (the default) sends nothing so LucidTree picks its default, which keeps saved configs working if a checkpoint is renamed. The picker's options come from `GET /api/models/` (`useAvailableModels`). `general.temperature` is also sent as `params.move_temperature` on Play with AI and self-play move requests (`buildAIMoveRequest`, `buildSelfPlayMoveRequest`; not for minimax or KataGo), so LucidTree samples the move to play and `general.seed` makes the draw repeatable; analysis requests don't send it, so their top moves stay ranked.
 
-**KataGo.** `general.model === "katago"` (`KATAGO_MODEL`, `isKataGo()`) selects LucidTree's external KataGo engine; the picker (labelled "Engine") lists it when `/api/models/` reports `katago.available`, and shows it disabled ("not installed") otherwise. With KataGo the algorithm options are KataGo Search (`mcts`) and KataGo Raw Network (`nn`); its search reads the optional `katago` section (`max_visits`, `wide_root_noise`; `katagoSettings()` fills defaults for configs saved before it existed) instead of `mcts`, and `output.include_ownership` (default true) asks for territory. `buildWinrateRequest` also sends komi/rules for KataGo. Results add `score_lead` (per top move and in stats, positive = Black) and `stats.ownership` (361 values, -1 White to 1 Black, `row * 19 + col`, row 0 at the bottom, same as `[row, col]` in `GameBoard`). `GameBoard` shades ownership (`showTerritory`, toggled by `aiView.showTerritory` in the AI tools menu; single-overlay boards only) and labels top moves with the score lead from the side to move's view; `WinRate` shows the position's score lead.
+**KataGo.** `general.model === "katago"` (`KATAGO_MODEL`, `isKataGo()`) selects LucidTree's external KataGo engine; the picker (labelled "Engine") lists it when `/api/models/` reports `katago.available`, and shows it disabled ("not installed") otherwise. With KataGo the algorithm options are KataGo Search (`mcts`) and KataGo Raw Network (`nn`); its search reads the optional `katago` section (`max_visits`, `wide_root_noise`; `katagoSettings()` fills defaults for configs saved before it existed) instead of `mcts`, and `output.include_ownership` (default true) asks for territory. `buildWinrateRequest` also sends komi/rules for KataGo. Results add `score_lead` (per top move and in stats, positive = Black) and `stats.ownership` (one value per point, -1 White to 1 Black, `row * size + col`, row 0 at the bottom, same as `[row, col]` in `GameBoard`). `GameBoard` shades ownership (`showTerritory`, toggled by `aiView.showTerritory` in the AI tools menu; single-overlay boards only) and labels top moves with the score lead from the side to move's view; `WinRate` shows the position's score lead.
 
 ### GTP Coordinate System
 
@@ -145,7 +145,8 @@ Go moves are stored internally as `[row, col]` pairs but the LucidTree API uses 
 
 ### Non-Obvious Constraints
 
-- **Board size is hardcoded to 19×19.** SGF files with a different board size are rejected at upload time. There is no 9×9 or 13×13 support.
+- **Board sizes are 9×9 and 19×19** (`SUPPORTED_BOARD_SIZES`); other SGF sizes are refused at upload with a toast. The size is the game's own (`boardSizeOf(gameData)`, 19 as fallback), so pass it on instead of using `BOARD_SIZE`: to the request builders (`board_size`), `parseGtpBoardPoint` and `AnalysisConfigFields`. `boardGeometry` places the points on the canvas. Play with AI and Self-play are 19×19 only.
+- **Only KataGo plays 9×9.** LucidTree answers 400 for its own networks, so loading a game goes through `configForGame` (the game's komi, and KataGo's search when the size isn't 19), and the engine picker disables the LucidTree models for such a game. Compare refuses games of different sizes.
 - **`analysisData` index semantics.** Index `i` in `analysisData` represents the board state *after* move `i` has been played (0 = empty board). Off-by-one errors here cause the wrong position to be sent to LucidTree.
 - **`AnalysisConfig` is not auto-propagated.** When a user updates their default config in Settings, it applies to newly created boards only. Existing `GameState` entries in the current session keep their old config.
 

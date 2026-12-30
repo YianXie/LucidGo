@@ -47,6 +47,19 @@ class GetGameDataTests(TestCase):
             [["b", [15, 15]], ["w", None], ["b", [15, 3]]],
         )
 
+    def test_parses_9x9_game(self):
+        response = self.client.post(
+            self.url,
+            {"sgf_file_data": "(;GM[1]SZ[9]KM[7];B[ee];W[aa];B[ii])"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["size"], 9)
+        self.assertEqual(
+            response.json()["moves"],
+            [["b", [4, 4]], ["w", [8, 0]], ["b", [0, 8]]],
+        )
+
     def test_komi_is_numeric_or_null(self):
         for sgf_data, expected in [
             ("(;GM[1]SZ[19]KM[0];B[pd])", 0.0),

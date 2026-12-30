@@ -1,9 +1,11 @@
+import { BOARD_SIZE, SUPPORTED_BOARD_SIZES } from "@/constants";
 import {
     AiViewSettings,
     AnalysisConfig,
     GameData,
     GameState,
 } from "@/types/game";
+import { isKataGo, withKataGo } from "@/utils/analysisConfig";
 
 export const DEFAULT_AI_VIEW: AiViewSettings = {
     showRecommendedMoves: true,
@@ -51,3 +53,35 @@ export function withGameKomi(
         general: { ...analysisConfig.general, komi },
     };
 }
+
+/** Whether LucidGo can open a game on this board size. */
+export const isSupportedBoardSize = (size: number | null): boolean =>
+    size !== null && SUPPORTED_BOARD_SIZES.includes(size);
+
+/** The size of the game's board (19 when the game doesn't have a usable one). */
+export const boardSizeOf = (gameData: GameData | null | undefined): number => {
+    const size = gameData?.size ?? null;
+    return size !== null && isSupportedBoardSize(size) ? size : BOARD_SIZE;
+};
+
+/**
+ * The config with an engine that can play this board size. LucidTree's own
+ * networks only know 19x19, so any other size is analyzed with KataGo.
+ */
+export const withEngineForSize = (
+    analysisConfig: AnalysisConfig,
+    boardSize: number
+): AnalysisConfig =>
+    boardSize === BOARD_SIZE || isKataGo(analysisConfig)
+        ? analysisConfig
+        : withKataGo(analysisConfig);
+
+/** The config to analyze a loaded game with: its komi, and its board size. */
+export const configForGame = (
+    analysisConfig: AnalysisConfig,
+    gameData: GameData | null
+): AnalysisConfig =>
+    withEngineForSize(
+        withGameKomi(analysisConfig, gameData),
+        boardSizeOf(gameData)
+    );

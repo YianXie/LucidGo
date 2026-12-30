@@ -36,7 +36,7 @@ import {
 } from "@/utils/analysis";
 import { sanitizeAnalysisConfig } from "@/utils/analysisConfig";
 import { analyzeAllMessage, analyzeAllPositions } from "@/utils/analyzeAll";
-import { DEFAULT_AI_VIEW } from "@/utils/board";
+import { DEFAULT_AI_VIEW, boardSizeOf, configForGame } from "@/utils/board";
 import {
     buildAnalysisRequest,
     buildWinrateRequest,
@@ -130,6 +130,15 @@ const Compare = () => {
                     navigate("/games/", { replace: true });
                     return;
                 }
+                // Every lane is drawn on one board.
+                const size = boardSizeOf(firstGameData);
+                if (entries.some((e) => boardSizeOf(e.game_data) !== size)) {
+                    toast.error(
+                        "Couldn't open the comparison: the games have different board sizes."
+                    );
+                    navigate("/games/", { replace: true });
+                    return;
+                }
 
                 // The game detail endpoint lists sessions without their
                 // results, so fetch each game's latest session in full.
@@ -153,13 +162,17 @@ const Compare = () => {
                 );
                 if (cancelled) return;
 
-                const fallbackConfig = userSettings.analysis_config;
                 const initialLanes: CompareLane[] = entries.map(
                     (entry, idx) => {
                         const latestSession = latestSessions[idx];
                         const config = latestSession
                             ? structuredClone(latestSession.analysis_config)
-                            : structuredClone(fallbackConfig);
+                            : structuredClone(
+                                  configForGame(
+                                      userSettings.analysis_config,
+                                      entry.game_data
+                                  )
+                              );
                         const results = latestSession?.results ?? null;
                         const winrate = winrateFromResults(results);
                         return {
@@ -211,6 +224,7 @@ const Compare = () => {
     };
 
     const moves = gameData?.moves ?? [];
+    const boardSize = boardSizeOf(gameData);
 
     /**
      * The config a lane analyzes with: what its settings panel shows.
@@ -254,7 +268,12 @@ const Compare = () => {
         // Since the comparison page does not support prediction graph
         const configCopy = structuredClone(analysisConfig);
         configCopy.output.include_prediction_graphs = false;
-        const request = buildAnalysisRequest(configCopy, pastMoves, toPlay);
+        const request = buildAnalysisRequest(
+            configCopy,
+            pastMoves,
+            toPlay,
+            boardSize
+        );
         const { data } = await postWithRateLimitRetry<AnalysisResult>(
             POST_ANALYSIS_URL,
             request,
@@ -280,7 +299,7 @@ const Compare = () => {
             gameData.setup_stones
         );
 
-        const request = buildWinrateRequest(pastMoves, config);
+        const request = buildWinrateRequest(pastMoves, config, boardSize);
         try {
             const { data } = await postWithRateLimitRetry<WinrateResult>(
                 POST_WINRATE_URL,
@@ -530,6 +549,7 @@ const Compare = () => {
         aiView,
         onAiViewChange: (updates: Partial<AiViewSettings>) =>
             setAiView((prev) => ({ ...prev, ...updates })),
+        boardSize,
     };
 
     if (!bootstrapped || !gameData) {

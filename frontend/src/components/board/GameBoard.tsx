@@ -3,7 +3,12 @@ import board_bg from "@/assets/images/board/board-bg.webp";
 import placeStoneSoundInstance from "@/assets/sounds/placeStoneSoundInstance";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import Upload from "@/components/common/Upload";
-import { BOARD_SIZE, GTP_LETTERS, POST_ANALYSIS_URL } from "@/constants";
+import {
+    BOARD_SIZE,
+    GTP_LETTERS,
+    POST_ANALYSIS_URL,
+    STAR_POINTS,
+} from "@/constants";
 import {
     type AnalysisConfig,
     type AnalysisResult,
@@ -13,6 +18,8 @@ import {
     isValidMove,
 } from "@/types/game";
 import { type AIMoveResult, parseAIMoveReply } from "@/utils/aiMove";
+import { boardSizeOf } from "@/utils/board";
+import { boardGeometry } from "@/utils/boardGeometry";
 import { buildAIMoveRequest } from "@/utils/buildAnalysisRequest";
 import { getContrastColor } from "@/utils/compareColors";
 import {
@@ -135,11 +142,22 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         },
         ref
     ) {
-        const boardSize = BOARD_SIZE;
+        const boardSize = boardSizeOf(gameData);
         const canvasSize = 800;
-        const padding = 50;
-        const margin = (canvasSize - padding * 2) / (boardSize - 1);
-        const stoneRadius = margin / 2;
+        const {
+            padding,
+            margin,
+            stoneRadius,
+            toCanvas: boardToCanvasCoords,
+            toBoard: canvasToBoardCoords,
+        } = boardGeometry(boardSize, canvasSize);
+        const starRadius = 5;
+        const coordsOffset = 25;
+        // Text on the suggested moves grows with the stones, but not as fast.
+        const labelScale = Math.min(
+            1.45,
+            stoneRadius / boardGeometry(BOARD_SIZE, canvasSize).stoneRadius
+        );
 
         const gameRef = useRef(Board.fromDimensions(boardSize));
         const toPlayRef = useRef<"B" | "W">("B");
@@ -219,12 +237,6 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         }, [variation.length]);
 
         useEffect(() => {
-            if (boardSize > 19 || boardSize < 2) {
-                throw new RangeError(
-                    `<size> must be between 2 - 19, received ${boardSize}`
-                );
-            }
-
             gameRef.current = Board.fromDimensions(boardSize);
             const canvas = canvasRef.current;
             if (!canvas) return;
@@ -261,8 +273,12 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                     )
                 );
             };
+            // A board of another size must not be drawn over by this one.
+            return () => {
+                boardBackgroundImage.onload = null;
+            };
             // eslint-disable-next-line react-hooks/exhaustive-deps
-        }, []);
+        }, [boardSize]);
 
         useEffect(() => {
             hoveredTopMoveIdxRef.current = null;
@@ -413,43 +429,6 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             return [canvasX, canvasY] as const;
         };
 
-        const boardToCanvasCoords = (row: number, col: number) => {
-            if (
-                row < 0 ||
-                row > boardSize - 1 ||
-                col < 0 ||
-                col > boardSize - 1
-            ) {
-                throw new RangeError(
-                    `<row> or <col> must be between 0 and ${boardSize - 1}, received ${row} or ${col}`
-                );
-            }
-
-            return [
-                margin * col + padding,
-                (boardSize - row - 1) * margin + padding,
-            ] as const;
-        };
-
-        const canvasToBoardCoords = (
-            x: number,
-            y: number
-        ): [number, number] | [null, null] => {
-            if (
-                x < padding ||
-                x > canvasSize - padding ||
-                y < padding ||
-                y > canvasSize - padding
-            ) {
-                return [null, null];
-            }
-
-            return [
-                Math.round(boardSize - 1 - (y - padding) / margin),
-                Math.round((x - padding) / margin),
-            ];
-        };
-
         /** Returns the index (into top_moves) of whichever top-move stone the
          *  given canvas coords are hovering over, or null if none. Only operates
          *  on single-overlay mode since prediction graphs are per-overlay. */
@@ -466,11 +445,9 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
 
             for (const [index, topMove] of slice.top_moves.entries()) {
                 if (index >= slice.stats.prediction_graphs.length) continue;
-                const pt = parseGtpBoardPoint(topMove.move);
+                const pt = parseGtpBoardPoint(topMove.move, boardSize);
                 if (!pt) continue;
                 const [row, col] = pt;
-                if (row < 0 || row >= boardSize || col < 0 || col >= boardSize)
-                    continue;
                 const [cx, cy] = boardToCanvasCoords(row, col);
                 if (Math.hypot(canvasX - cx, canvasY - cy) <= stoneRadius) {
                     return index;
@@ -502,24 +479,13 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
 
                 canvasContext.stroke();
                 canvasContext.closePath();
+            }
 
-                if (boardSize === 19) {
-                    if ([4 - 1, 10 - 1, 16 - 1].includes(i)) {
-                        for (let x = 0; x < 3; x++) {
-                            canvasContext.beginPath();
-                            canvasContext.arc(
-                                padding + margin * i,
-                                padding + margin * (4 - 1) + margin * 6 * x,
-                                stoneRadius / 4,
-                                0,
-                                2 * Math.PI
-                            );
-                            canvasContext.stroke();
-                            canvasContext.fill();
-                        }
-                        canvasContext.closePath();
-                    }
-                }
+            for (const [row, col] of STAR_POINTS[boardSize] ?? []) {
+                const [x, y] = boardToCanvasCoords(row, col);
+                canvasContext.beginPath();
+                canvasContext.arc(x, y, starRadius, 0, 2 * Math.PI);
+                canvasContext.fill();
             }
         };
 
@@ -533,22 +499,22 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 canvasContext.fillText(
                     GTP_LETTERS[i],
                     padding + margin * i,
-                    canvasSize - padding / 2
+                    canvasSize - coordsOffset
                 );
                 canvasContext.fillText(
                     GTP_LETTERS[i],
                     padding + margin * i,
-                    padding / 2
+                    coordsOffset
                 );
 
                 canvasContext.fillText(
                     String(i + 1),
-                    canvasSize - padding / 2,
+                    canvasSize - coordsOffset,
                     canvasSize - padding - margin * i
                 );
                 canvasContext.fillText(
                     String(i + 1),
-                    padding / 2,
+                    coordsOffset,
                     canvasSize - padding - margin * i
                 );
             }
@@ -689,7 +655,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             // move to the top-choice shading.
             const ordered = slice.top_moves
                 .map((entry, index) => {
-                    const pt = parseGtpBoardPoint(entry.move);
+                    const pt = parseGtpBoardPoint(entry.move, boardSize);
                     return pt ? { entry, index, row: pt[0], col: pt[1] } : null;
                 })
                 .filter(
@@ -731,16 +697,16 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                             entry.winrate,
                             sideToMove
                         ),
-                        size: 11,
+                        size: 11 * labelScale,
                     });
                 }
                 if (typeof entry.score_lead === "number") {
                     lines.push({
                         text: formatScoreLead(entry.score_lead, sideToMove),
-                        size: 9,
+                        size: 9 * labelScale,
                     });
                 }
-                const lineGap = 11;
+                const lineGap = 11 * labelScale;
                 lines.forEach(({ text, size }, i) => {
                     const y = cy + (i - (lines.length - 1) / 2) * lineGap;
                     canvasContext.font = `bold ${size}px Arial`;
@@ -800,7 +766,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 if (!slice?.top_moves?.length) return;
 
                 for (const [index, entry] of slice.top_moves.entries()) {
-                    const pt = parseGtpBoardPoint(entry.move);
+                    const pt = parseGtpBoardPoint(entry.move, boardSize);
                     if (!pt) continue;
                     const [row, col] = pt;
                     const sign = board.get([row, col]);
@@ -988,7 +954,7 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
                 overlays[0]?.analysisData?.[analysisIndex]?.top_moves?.[
                     topMoveIndex
                 ];
-            const pt = entry ? parseGtpBoardPoint(entry.move) : null;
+            const pt = entry ? parseGtpBoardPoint(entry.move, boardSize) : null;
             if (!pt) return;
             const [cx, cy] = boardToCanvasCoords(pt[0], pt[1]);
             canvasContext.save();
@@ -1145,7 +1111,10 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             const coords = clientToCanvasCoords(clientX, clientY);
             if (coords[0] === null || coords[1] === null) return;
             const [canvasX, canvasY] = coords;
-            const [row, col] = canvasToBoardCoords(canvasX, canvasY);
+            const [row, col] = canvasToBoardCoords(canvasX, canvasY) ?? [
+                null,
+                null,
+            ];
 
             const canvasContext = canvas.getContext("2d");
             redrawBoardAndStones(canvasContext);
@@ -1178,7 +1147,10 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
             const coords = clientToCanvasCoords(clientX, clientY);
             if (coords[0] === null || coords[1] === null) return;
             const [canvasX, canvasY] = coords;
-            const [row, col] = canvasToBoardCoords(canvasX, canvasY);
+            const [row, col] = canvasToBoardCoords(canvasX, canvasY) ?? [
+                null,
+                null,
+            ];
 
             if (row !== null && col !== null) {
                 const check = gameRef.current.analyzeMove(
@@ -1198,7 +1170,10 @@ const GameBoard = forwardRef<GameBoardHandle, GameBoardProps>(
         ): [number, number] | null => {
             const coords = clientToCanvasCoords(clientX, clientY);
             if (coords[0] === null || coords[1] === null) return null;
-            const [row, col] = canvasToBoardCoords(coords[0], coords[1]);
+            const [row, col] = canvasToBoardCoords(coords[0], coords[1]) ?? [
+                null,
+                null,
+            ];
             if (row === null || col === null) return null;
             const check = gameRef.current.analyzeMove(
                 toPlayRef.current === "B" ? 1 : -1,

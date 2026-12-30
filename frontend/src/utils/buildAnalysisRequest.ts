@@ -1,4 +1,4 @@
-import { FIELDS_TO_MERGE } from "@/constants";
+import { BOARD_SIZE, FIELDS_TO_MERGE } from "@/constants";
 import { AnalysisConfig } from "@/types/game";
 import {
     isKataGo,
@@ -38,7 +38,8 @@ const outputParams = (config: AnalysisConfig) => {
 export const buildAnalysisRequest = (
     savedConfig: AnalysisConfig,
     moves: [string, string][],
-    toPlay: string
+    toPlay: string,
+    boardSize: number = BOARD_SIZE
 ) => {
     // Configs saved before a limit was enforced (e.g. minimax depth 5) would
     // otherwise be rejected by LucidTree on every request.
@@ -47,6 +48,7 @@ export const buildAnalysisRequest = (
         algo: analysisConfig.general.algorithm,
         rules: analysisConfig.general.rules,
         komi: analysisConfig.general.komi,
+        board_size: boardSize,
         to_play: toPlay,
         moves: moves,
         params: {
@@ -164,10 +166,12 @@ export const buildSelfPlayMoveRequest = (
 
 export const buildWinrateRequest = (
     moves: [string, string][],
-    analysisConfig: AnalysisConfig
+    analysisConfig: AnalysisConfig,
+    boardSize: number = BOARD_SIZE
 ) => {
     const request = {
         moves: moves,
+        board_size: boardSize,
         params: {
             temperature: analysisConfig.general.temperature,
             // Same network as the analysis, so the graph and the moves agree.

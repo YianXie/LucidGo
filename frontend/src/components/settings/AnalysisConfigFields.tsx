@@ -1,4 +1,4 @@
-import { KATAGO_MODEL } from "@/constants";
+import { BOARD_SIZE, KATAGO_MODEL } from "@/constants";
 import useAvailableModels from "@/hooks/useAvailableModels";
 import type { AnalysisConfig } from "@/types/game";
 import {
@@ -6,6 +6,7 @@ import {
     isKataGo,
     isValidSeedText,
     katagoSettings,
+    withKataGo,
 } from "@/utils/analysisConfig";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -34,6 +35,7 @@ const AnalysisConfigFields = ({
     hideSection = [],
     hideGeneralFields = [],
     idPrefix = "",
+    boardSize = BOARD_SIZE,
 }: {
     analysisConfig: AnalysisConfig;
     setAnalysisConfig: (config: AnalysisConfig) => void;
@@ -42,11 +44,14 @@ const AnalysisConfigFields = ({
     hideGeneralFields?: ("rules" | "komi")[];
     /** Keeps element ids unique when a page shows more than one form. */
     idPrefix?: string;
+    /** The board these settings are for. Only KataGo plays sizes but 19. */
+    boardSize?: number;
 }) => {
     const availableModels = useAvailableModels();
     const selectedModel = analysisConfig.general.model ?? "";
     const usingKataGo = isKataGo(analysisConfig);
     const katagoStatus = availableModels.katago;
+    const katagoOnly = boardSize !== BOARD_SIZE;
     const modelOptions: { value: string; label: string; disabled?: boolean }[] =
         [
             {
@@ -54,10 +59,12 @@ const AnalysisConfigFields = ({
                 label: availableModels.default
                     ? `Default (${availableModels.default})`
                     : "Default",
+                disabled: katagoOnly,
             },
             ...availableModels.models.map((name) => ({
                 value: name,
                 label: name,
+                disabled: katagoOnly,
             })),
         ];
     if (katagoStatus?.available) {
@@ -105,18 +112,16 @@ const AnalysisConfigFields = ({
               { value: "minimax", label: "MiniMax" },
           ];
 
-    const selectModel = (model: string) => {
-        // Switching to KataGo starts on its search, its main mode (and it has
-        // no minimax). Switching back keeps whatever algorithm was chosen.
-        const algorithm =
+    const selectModel = (model: string) =>
+        setAnalysisConfig(
             model === KATAGO_MODEL && !usingKataGo
-                ? "mcts"
-                : analysisConfig.general.algorithm;
-        setAnalysisConfig({
-            ...analysisConfig,
-            general: { ...analysisConfig.general, model, algorithm },
-        });
-    };
+                ? withKataGo(analysisConfig)
+                : // Switching back keeps whatever algorithm was chosen.
+                  {
+                      ...analysisConfig,
+                      general: { ...analysisConfig.general, model },
+                  }
+        );
 
     const patch = (
         section: keyof AnalysisConfig,
@@ -279,6 +284,15 @@ const AnalysisConfigFields = ({
                         options={modelOptions}
                         onChange={selectModel}
                     />
+                    {katagoOnly && (
+                        <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ display: "block", mt: -0.5, mb: 1 }}
+                        >
+                            {`${boardSize}x${boardSize} games are analyzed with KataGo. LucidTree's own networks only know 19x19.`}
+                        </Typography>
+                    )}
                     {katagoUnavailableReason && (
                         <Typography
                             variant="caption"

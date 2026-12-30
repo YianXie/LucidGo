@@ -101,6 +101,15 @@ else
     exit 1
 fi
 
+# Run Jest tests
+echo "Running Jest tests..."
+if npm test; then
+    print_status "Jest tests passed"
+else
+    print_error "Jest tests failed"
+    exit 1
+fi
+
 # Check Prettier formatting
 echo "Checking Prettier formatting..."
 if npx prettier --check "src/**/*.{js,jsx,css,md}"; then

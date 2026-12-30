@@ -72,7 +72,7 @@ No `.env` file is needed. See [docs/installation.md](docs/installation.md) for t
 * `make lint` – run Ruff and frontend ESLint checks
 * `make format` – apply Ruff format, isort, and Prettier
 * `make security` – run pip-audit and Bandit plus `npm audit`
-* `make test` – execute Django test suite
+* `make test` – run the Django tests and the frontend's Jest tests
 * `make ci-local` – replicate CI pipeline locally (`scripts/ci-local.sh`)
 * `make clean` – prune caches and build artifacts
 
@@ -91,7 +91,7 @@ No `.env` file is needed. See [docs/installation.md](docs/installation.md) for t
 
   ```json
   {
-      "board_size": 9,
+      "board_size": 19,
       "rules": "japanese",
       "komi": 6.5,
       "to_play": "B",
