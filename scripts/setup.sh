@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-time setup for running LucidGo locally: installs the backend, frontend and
 # LucidTree (cloned next to this repo if it is not there yet), creates the
-# SQLite database and downloads LucidTree's model checkpoints (~60 MB).
+# SQLite database and downloads LucidTree's model checkpoints (~80 MB).
 # Safe to re-run. Afterwards, `make run-all` starts everything.
 #
 # Override the LucidTree location with LUCIDTREE_DIR=/path/to/LucidTree.

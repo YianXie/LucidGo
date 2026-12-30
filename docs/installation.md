@@ -29,7 +29,7 @@ make run-all
 1. Clones LucidTree into `../LucidTree`, next to LucidGo, unless it is already there.
 2. Installs the backend (uv), frontend (npm) and LucidTree (uv) dependencies.
 3. Creates the local SQLite database, `backend/db.sqlite3`.
-4. Downloads LucidTree's v1, v2 and v3 model checkpoints (about 20 MB each) from [Hugging Face](https://huggingface.co/YianXie/LucidTree) into `../LucidTree/models/`.
+4. Downloads LucidTree's v1, v2, v3 and v3-9x9 model checkpoints (about 20 MB each) from [Hugging Face](https://huggingface.co/YianXie/LucidTree) into `../LucidTree/models/`.
 
 **Optional: KataGo.** To compare LucidTree with [KataGo](https://github.com/lightvector/KataGo), install KataGo (on macOS: `brew install katago`) and restart `make run-all`. It then appears as "KataGo" in the Engine picker of the analysis settings. On other systems, or to use a different network, see [LucidTree's KataGo notes](https://github.com/YianXie/LucidTree#katago).
 

@@ -15,6 +15,7 @@ import {
 } from "@/constants";
 import { ANIMATION_MS } from "@/constants";
 import { useSettings } from "@/contexts/SettingsContext";
+import { fetchModels } from "@/hooks/useAvailableModels";
 import useMoveKeys from "@/hooks/useMoveKeys";
 import usePageTitle from "@/hooks/usePageTitle";
 import {
@@ -166,6 +167,7 @@ const Analyze = () => {
                 const { data } = await api.get<HistoryEntry>(
                     `${GAMES_URL}${gameID}`
                 );
+                const models = await fetchModels();
                 if (cancelled) return;
                 setAnalysisSessions(data.analysis_sessions ?? []);
                 setGames((prev) => {
@@ -183,7 +185,8 @@ const Analyze = () => {
                     // The saved game's own komi (BUG-Yian-04) and board size.
                     newBoard.analysisConfig = configForGame(
                         userSettings.analysis_config,
-                        data.game_data
+                        data.game_data,
+                        models
                     );
                     newBoard.draftAnalysisConfig = newBoard.analysisConfig;
                     return [newBoard];
@@ -354,6 +357,8 @@ const Analyze = () => {
                 return;
             }
 
+            const models = await fetchModels();
+
             // Analyze with the komi the game was played with (BUG-Yian-04),
             // and an engine that can play its board size.
             setGames((prev) =>
@@ -366,11 +371,13 @@ const Analyze = () => {
                               sgfContent: SGFContent,
                               analysisConfig: configForGame(
                                   board.analysisConfig,
-                                  data
+                                  data,
+                                  models
                               ),
                               draftAnalysisConfig: configForGame(
                                   board.draftAnalysisConfig,
-                                  data
+                                  data,
+                                  models
                               ),
                           }
                         : board

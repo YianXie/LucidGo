@@ -17,6 +17,7 @@ import {
     POST_WINRATE_URL,
 } from "@/constants";
 import { useSettings } from "@/contexts/SettingsContext";
+import { fetchModels } from "@/hooks/useAvailableModels";
 import useMoveKeys from "@/hooks/useMoveKeys";
 import usePageTitle from "@/hooks/usePageTitle";
 import {
@@ -160,6 +161,7 @@ const Compare = () => {
                             });
                     })
                 );
+                const models = await fetchModels();
                 if (cancelled) return;
 
                 const initialLanes: CompareLane[] = entries.map(
@@ -170,7 +172,8 @@ const Compare = () => {
                             : structuredClone(
                                   configForGame(
                                       userSettings.analysis_config,
-                                      entry.game_data
+                                      entry.game_data,
+                                      models
                                   )
                               );
                         const results = latestSession?.results ?? null;

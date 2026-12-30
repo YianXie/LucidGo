@@ -8,6 +8,7 @@ import {
     katagoSettings,
     withKataGo,
 } from "@/utils/analysisConfig";
+import { modelPlaysSize } from "@/utils/board";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 
@@ -44,27 +45,37 @@ const AnalysisConfigFields = ({
     hideGeneralFields?: ("rules" | "komi")[];
     /** Keeps element ids unique when a page shows more than one form. */
     idPrefix?: string;
-    /** The board these settings are for. Only KataGo plays sizes but 19. */
+    /** The board these settings are for: engines that can't play it are disabled. */
     boardSize?: number;
 }) => {
     const availableModels = useAvailableModels();
     const selectedModel = analysisConfig.general.model ?? "";
     const usingKataGo = isKataGo(analysisConfig);
     const katagoStatus = availableModels.katago;
-    const katagoOnly = boardSize !== BOARD_SIZE;
+    const canPlay = (model: string) =>
+        modelPlaysSize(model, boardSize, availableModels);
+    const defaultModel =
+        availableModels.defaults[boardSize] ??
+        (boardSize === BOARD_SIZE ? availableModels.default : null);
+    const sizeNote =
+        boardSize === BOARD_SIZE || !availableModels.loaded
+            ? null
+            : !canPlay("")
+              ? `This LucidTree has no network for ${boardSize}x${boardSize} games, so they need KataGo. Run \`make setup\` to update LucidTree and download one.`
+              : usingKataGo
+                ? null
+                : "LucidTree's 9x9 network assumes komi 6.5 and Chinese rules, so its win rates can be off for other games.";
     const modelOptions: { value: string; label: string; disabled?: boolean }[] =
         [
             {
                 value: "",
-                label: availableModels.default
-                    ? `Default (${availableModels.default})`
-                    : "Default",
-                disabled: katagoOnly,
+                label: defaultModel ? `Default (${defaultModel})` : "Default",
+                disabled: !canPlay(""),
             },
             ...availableModels.models.map((name) => ({
                 value: name,
                 label: name,
-                disabled: katagoOnly,
+                disabled: !canPlay(name),
             })),
         ];
     if (katagoStatus?.available) {
@@ -109,7 +120,11 @@ const AnalysisConfigFields = ({
         : [
               { value: "nn", label: "Neural Network" },
               { value: "mcts", label: "Monte Carlo Tree Search" },
-              { value: "minimax", label: "MiniMax" },
+              {
+                  value: "minimax",
+                  label: "MiniMax",
+                  disabled: boardSize !== BOARD_SIZE,
+              },
           ];
 
     const selectModel = (model: string) =>
@@ -280,17 +295,17 @@ const AnalysisConfigFields = ({
                         value={selectedModel}
                         labelID={`${idPrefix}model-label`}
                         id={`${idPrefix}model-select`}
-                        tooltip="Which engine analyzes. v1, v2 and v3 are versions of LucidTree's own neural network, used by every LucidTree algorithm and by the win rate graph; Default follows whatever LucidTree treats as its main model. KataGo is a much stronger open-source engine that LucidTree runs for you when it is installed on this computer; it also reports the score lead and territory."
+                        tooltip="Which engine analyzes. v1, v2 and v3 are versions of LucidTree's own neural network, used by every LucidTree algorithm and by the win rate graph (v3-9x9 is the one for 9x9 games); Default follows whatever LucidTree treats as its main model. KataGo is a much stronger open-source engine that LucidTree runs for you when it is installed on this computer; it also reports the score lead and territory."
                         options={modelOptions}
                         onChange={selectModel}
                     />
-                    {katagoOnly && (
+                    {sizeNote && (
                         <Typography
                             variant="caption"
                             color="text.secondary"
                             sx={{ display: "block", mt: -0.5, mb: 1 }}
                         >
-                            {`${boardSize}x${boardSize} games are analyzed with KataGo. LucidTree's own networks only know 19x19.`}
+                            {sizeNote}
                         </Typography>
                     )}
                     {katagoUnavailableReason && (
