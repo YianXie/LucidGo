@@ -42,6 +42,8 @@ type CompareSidebarProps = {
     setCurrentMoveIndex: (move: number) => void;
     aiView: AiViewSettings;
     onAiViewChange: (updates: Partial<AiViewSettings>) => void;
+    /** The lanes share one board, so also its size. */
+    boardSize: number;
 };
 
 /**
@@ -68,6 +70,7 @@ const CompareSidebar = ({
     setCurrentMoveIndex,
     aiView,
     onAiViewChange,
+    boardSize,
 }: CompareSidebarProps) => {
     const active = lanes[activeLaneIndex];
     const anyLoading = lanes.some((l) => l.loading);
@@ -222,6 +225,7 @@ const CompareSidebar = ({
                         setAnalysisConfig={(config: AnalysisConfig) =>
                             setDraftAnalysisConfig(activeLaneIndex, config)
                         }
+                        boardSize={boardSize}
                     />
                 )}
             </Box>

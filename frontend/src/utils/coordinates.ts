@@ -1,4 +1,4 @@
-import { GTP_LETTERS } from "@/constants";
+import { BOARD_SIZE, GTP_LETTERS } from "@/constants";
 
 /**
  * Convert a [row, col] (0-based) formatted  coords to a GTP-formatted coords (e.g. B14)
@@ -30,14 +30,18 @@ export function isGtpPass(move: string): boolean {
 
 /**
  * Parse a GTP board point (e.g. "Q16") to [row, col], or null for a pass or
- * anything that is not a point on the 19x19 board.
+ * anything that is not a point on the board.
  */
-export function parseGtpBoardPoint(move: string): [number, number] | null {
+export function parseGtpBoardPoint(
+    move: string,
+    boardSize: number = BOARD_SIZE
+): [number, number] | null {
     const m = move.trim().toUpperCase();
     if (m.length < 2 || m.length > 3) return null;
 
     const col = GTP_LETTERS.indexOf(m[0]);
     const row = Number(m.substring(1)) - 1;
-    if (col < 0 || !Number.isInteger(row) || row < 0 || row > 18) return null;
+    if (col < 0 || col >= boardSize) return null;
+    if (!Number.isInteger(row) || row < 0 || row >= boardSize) return null;
     return [row, col];
 }

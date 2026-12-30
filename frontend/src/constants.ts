@@ -1,7 +1,24 @@
 import type { MoveCoords, UserSettings } from "./types/game";
 
-/** The size of the board */
+/** The default board size, for new games and games saved without one */
 export const BOARD_SIZE = 19;
+
+/** The board sizes LucidGo opens. Only KataGo analyzes sizes other than 19. */
+export const SUPPORTED_BOARD_SIZES = [9, 19];
+
+/** The star points drawn on each board size, as [row, col] */
+export const STAR_POINTS: Record<number, [number, number][]> = {
+    9: [
+        [2, 2],
+        [2, 6],
+        [4, 4],
+        [6, 2],
+        [6, 6],
+    ],
+    19: [3, 9, 15].flatMap((row) =>
+        [3, 9, 15].map((col): [number, number] => [row, col])
+    ),
+};
 
 /** All the 19 letters in the GTP coords system (exclude 'i') */
 export const GTP_LETTERS = "ABCDEFGHJKLMNOPQRST";

@@ -1,5 +1,6 @@
 import { BOARD_SIZE } from "@/constants";
 import { type GameData, type GameMove, isValidMove } from "@/types/game";
+import { boardSizeOf } from "@/utils/board";
 import { toGTPFormat } from "@/utils/coordinates";
 import { sideToMove } from "@/utils/moves";
 import Board from "@sabaki/go-board";
@@ -13,9 +14,10 @@ const signOf = (color: string) => (color.toUpperCase() === "B" ? 1 : -1);
 export const boardAt = (
     moves: GameMove[],
     moveIndex: number,
-    setupStones: GameMove[] = []
+    setupStones: GameMove[] = [],
+    boardSize: number = BOARD_SIZE
 ): Board => {
-    let board = Board.fromDimensions(BOARD_SIZE);
+    let board = Board.fromDimensions(boardSize);
     for (const stone of setupStones) {
         if (!isValidMove(stone)) continue;
         board.set(stone[1], signOf(stone[0]));
@@ -46,7 +48,12 @@ export const positionSummary = (
     moveIndex: number
 ): PositionSummary => {
     const setup = gameData.setup_stones ?? [];
-    const board = boardAt(gameData.moves, moveIndex, setup);
+    const board = boardAt(
+        gameData.moves,
+        moveIndex,
+        setup,
+        boardSizeOf(gameData)
+    );
     const last = moveIndex > 0 ? gameData.moves[moveIndex - 1] : null;
     return {
         toPlay: sideToMove(gameData.moves, moveIndex, setup),

@@ -18,6 +18,7 @@ import {
     type HistoryAnalysisSession,
 } from "@/types/game";
 import { isKataGo, sanitizeAnalysisConfig } from "@/utils/analysisConfig";
+import { boardSizeOf } from "@/utils/board";
 import { positionSummary } from "@/utils/position";
 import { movesToSgf } from "@/utils/sgf";
 import BookmarkIcon from "@mui/icons-material/Bookmark";
@@ -689,6 +690,7 @@ const Game = ({
                                 draftAnalysisConfig: config,
                             })
                         }
+                        boardSize={boardSizeOf(gameState.gameData)}
                     />
                 </Box>
 

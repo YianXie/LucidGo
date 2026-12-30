@@ -148,7 +148,7 @@ export interface AnalysisResult {
         score_lead?: number | null;
         /**
          * KataGo: territory per point, -1 (White) to 1 (Black), indexed
-         * row * 19 + col with row 0 at the bottom (GTP row 1).
+         * row * size + col with row 0 at the bottom (GTP row 1).
          */
         ownership?: number[];
         [key: string]: unknown;

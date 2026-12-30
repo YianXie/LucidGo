@@ -30,6 +30,8 @@ install:
 test:
 	@echo "Running Django tests..."
 	cd backend && uv run python manage.py test
+	@echo "Running frontend tests..."
+	cd frontend && npm test
 
 # Run linting
 lint:

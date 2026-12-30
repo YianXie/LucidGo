@@ -26,9 +26,10 @@ if [[ ! -f "$ROOT/backend/db.sqlite3" || ! -d "$ROOT/frontend/node_modules" ]] |
     echo "run-all: not set up yet (no database, node_modules or LucidTree model). Run \`make setup\` first." >&2
     exit 1
 fi
-# LucidGo expects LucidTree features (e.g. KataGo) that an old checkout lacks.
-if [[ ! -d "$LUCIDTREE_DIR/src/lucidtree/katago" ]]; then
-    echo "run-all: warning: LucidTree at $LUCIDTREE_DIR is out of date (no KataGo support)." >&2
+# LucidGo expects LucidTree features that an old checkout lacks. Check for the
+# newest one: a LucidTree without board_size ignores it and answers for 19x19.
+if ! grep -qs board_size "$LUCIDTREE_DIR/src/api/game_api/serializers.py"; then
+    echo "run-all: warning: LucidTree at $LUCIDTREE_DIR is out of date: 9x9 games will get wrong analysis." >&2
     echo "         Run \`make setup\` (it updates LucidTree) or \`git pull\` there." >&2
 fi
 

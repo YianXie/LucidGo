@@ -37,6 +37,15 @@ export const ANALYSIS_NUMBER_LIMITS: {
 export const isKataGo = (config: AnalysisConfig): boolean =>
     config.general.model === KATAGO_MODEL;
 
+/**
+ * The config with KataGo as its engine. It starts on KataGo's search, its
+ * main mode (and it has no minimax).
+ */
+export const withKataGo = (config: AnalysisConfig): AnalysisConfig => ({
+    ...config,
+    general: { ...config.general, model: KATAGO_MODEL, algorithm: "mcts" },
+});
+
 /** KataGo's settings, with defaults for configs saved before KataGo existed. */
 export const katagoSettings = (
     config: AnalysisConfig

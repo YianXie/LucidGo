@@ -84,8 +84,9 @@ Validates code quality and confirms the frontend builds successfully.
 2. Set up Node.js with npm cache
 3. Install dependencies: `npm ci`
 4. Run ESLint: `npm run lint`
-5. Check Prettier formatting: `npx prettier --check "src/**/*.{ts, tsx, js,jsx,css,md}"`
-6. Build: `npm run build`
+5. Run Jest tests: `npm test`
+6. Check Prettier formatting: `npx prettier --check "src/**/*.{ts, tsx, js,jsx,css,md}"`
+7. Build: `npm run build`
 
 ***
 
@@ -165,6 +166,7 @@ Scans for known vulnerabilities in both backend and frontend dependencies.
 ### Frontend checks failing
 
 * **ESLint errors**: Run `npm run lint` locally and fix the flagged issues.
+* **Jest failures**: Run `npm test` locally to see which test fails.
 * **Prettier errors**: Run `npx prettier --write "src/**/*.{js,jsx,css,md}"` to auto-fix.
 * **Build failures**: Run `npm run build` locally to see the TypeScript or bundler error.
 
