@@ -431,3 +431,9 @@ export const ANALYSIS_RIGHT_PANEL_WIDTH: Record<string, string | number> = {
     lg: 432,
     xl: 456,
 };
+
+/**
+ * The board column beside that panel: 800px, or less when the window can't fit
+ * the navigation, the board and the panel side by side (580px for the others).
+ */
+export const BOARD_COLUMN_WIDTH = { md: "min(800px, calc(100vw - 580px))" };

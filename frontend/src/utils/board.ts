@@ -72,7 +72,10 @@ export const shownBoardSize = (
 ): number => (board.gameData ? boardSizeOf(board.gameData) : board.newGameSize);
 
 /** What LucidTree reports about which model plays which board size. */
-export type ModelSizes = Pick<AvailableModels, "defaults" | "boardSizes">;
+export type ModelSizes = Pick<AvailableModels, "defaults" | "boardSizes"> & {
+    /** False while LucidTree has not answered: nothing is known yet. */
+    loaded?: boolean;
+};
 
 /**
  * Whether a LucidTree model ("" = its default) can analyze this board size.
@@ -101,7 +104,9 @@ export const withEngineForSize = (
     const { general } = analysisConfig;
     const chosen = general.model ?? "";
     const model = modelPlaysSize(chosen, boardSize, models) ? chosen : "";
-    if (!modelPlaysSize(model, boardSize, models)) {
+    // An unreachable LucidTree says nothing about this size, so don't switch
+    // engines: its own default for the size may well exist.
+    if (models.loaded !== false && !modelPlaysSize(model, boardSize, models)) {
         return withKataGo(analysisConfig);
     }
     const algorithm =

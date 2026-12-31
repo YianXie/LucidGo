@@ -187,8 +187,11 @@ const Settings = () => {
                     sx={{
                         position: "fixed",
                         bottom: 16,
-                        left: "50%",
-                        transform: "translateX(-50%)",
+                        // Centred with margins: Slide sets its own
+                        // transform, which would replace a translateX.
+                        left: 0,
+                        right: 0,
+                        mx: "auto",
                         width: "min(640px, calc(100% - 32px))",
                         px: 2,
                         py: 1.5,

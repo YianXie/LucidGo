@@ -100,6 +100,15 @@ describe("the engine for a board size", () => {
         expect(withEngineForSize(raw, 9, models)).toBe(raw);
     });
 
+    test("keeps the engine choice while the model list has not loaded", () => {
+        // LucidTree was off or unreachable: nothing says 9x9 needs KataGo.
+        const unknown = { defaults: {}, boardSizes: {}, loaded: false };
+        expect(withEngineForSize(config, 9, unknown)).toBe(config);
+        expect(
+            withEngineForSize(withModel("v3", "minimax"), 9, unknown).general
+        ).toMatchObject({ model: "", algorithm: "mcts" });
+    });
+
     test("19x19 keeps every config as it is", () => {
         const own = withModel("v3");
         expect(withEngineForSize(own, 19, models)).toBe(own);

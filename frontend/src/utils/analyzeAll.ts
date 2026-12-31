@@ -90,7 +90,7 @@ export const analyzeAllMessage = (
     if (outcome.status === "stopped") {
         return {
             level: "error",
-            text: `Analysis stopped after ${MAX_CONSECUTIVE_FAILURES} errors in a row${reason}. ${outcome.analyzed} of ${total} positions were analyzed.`,
+            text: `Analysis stopped after ${MAX_CONSECUTIVE_FAILURES} errors in a row${reason.replace(/\.$/, "")}. ${outcome.analyzed} of ${total} positions were analyzed.`,
         };
     }
     if (outcome.failed > 0) {

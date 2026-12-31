@@ -57,6 +57,7 @@ import Slide from "@mui/material/Slide";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import { isAxiosError } from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -275,6 +276,18 @@ const Analyze = () => {
     };
 
     /**
+     * For updates that arrive after a request: boards before this one may
+     * have been deleted meanwhile, so its index is no longer reliable.
+     */
+    const updateBoardById = (boardId: string, updates: Partial<GameState>) => {
+        setGames((prev) =>
+            prev.map((board) =>
+                board.boardId === boardId ? { ...board, ...updates } : board
+            )
+        );
+    };
+
+    /**
      * The config to analyze with: what the settings panel shows. Unsaved
      * edits are applied first, so a run never silently uses older settings.
      */
@@ -303,7 +316,7 @@ const Analyze = () => {
                 game_data: game.gameData,
                 sgf_data: sgfData,
             });
-            updateGame(gameIndex, { gameID: data.id });
+            updateBoardById(game.boardId, { gameID: data.id });
             return data.id;
         } catch (error) {
             console.error("Failed to save game:", error);
@@ -345,7 +358,8 @@ const Analyze = () => {
     };
 
     const getGameData = async (SGFContent: string, gameIndex: number) => {
-        updateGame(gameIndex, { loading: true, loadedValue: null });
+        const { boardId } = games[gameIndex];
+        updateBoardById(boardId, { loading: true, loadedValue: null });
         try {
             const { data } = await api.post<GameData>(GET_GAME_DATA_URL, {
                 sgf_file_data: SGFContent,
@@ -354,7 +368,7 @@ const Analyze = () => {
                 toast.error(
                     `This game is ${data.size}x${data.size}. LucidGo opens 9x9 and 19x19 games.`
                 );
-                updateGame(gameIndex, { source: "none", file: null });
+                updateBoardById(boardId, { source: "none", file: null });
                 return;
             }
 
@@ -363,8 +377,8 @@ const Analyze = () => {
             // Analyze with the komi the game was played with (BUG-Yian-04),
             // and an engine that can play its board size.
             setGames((prev) =>
-                prev.map((board, i) =>
-                    i === gameIndex
+                prev.map((board) =>
+                    board.boardId === boardId
                         ? {
                               ...board,
                               gameData: data,
@@ -385,13 +399,18 @@ const Analyze = () => {
                 )
             );
         } catch (error) {
-            toast.error("Invalid .sgf file");
+            // Without a reply the file was never read: the server is down.
+            toast.error(
+                isAxiosError(error) && !error.response
+                    ? getErrorMessage(error)
+                    : "Invalid .sgf file"
+            );
             console.error("Error while fetching game data:", error);
             // Return the board to the upload screen so the rejected file is
             // not picked up again by the file-reading effect.
-            updateGame(gameIndex, { source: "none", file: null });
+            updateBoardById(boardId, { source: "none", file: null });
         } finally {
-            updateGame(gameIndex, { loading: false });
+            updateBoardById(boardId, { loading: false });
         }
     };
 
@@ -430,8 +449,9 @@ const Analyze = () => {
         const gameData = games[gameIndex].gameData;
         if (!gameData) return;
         const config = applyDraftConfig(gameIndex);
+        const { boardId } = games[gameIndex];
 
-        updateGame(gameIndex, {
+        updateBoardById(boardId, {
             loading: true,
             loadedValue: null,
             loadingLabel: "Generating the win rate graph…",
@@ -453,7 +473,7 @@ const Analyze = () => {
                 POST_WINRATE_URL,
                 request
             );
-            updateGame(gameIndex, {
+            updateBoardById(boardId, {
                 winrate: winrateByPosition(
                     data.winrate,
                     gameData.moves,
@@ -466,7 +486,7 @@ const Analyze = () => {
             );
             console.error(`Error analyzing board ${gameIndex + 1}:`, error);
         } finally {
-            updateGame(gameIndex, { loading: false, loadingLabel: null });
+            updateBoardById(boardId, { loading: false, loadingLabel: null });
         }
     };
 
@@ -475,8 +495,9 @@ const Analyze = () => {
         const currentMove = games[gameIndex].currentMoveIndex;
         if (!gameData || currentMove === null) return;
         const config = applyDraftConfig(gameIndex);
+        const { boardId } = games[gameIndex];
 
-        updateGame(gameIndex, {
+        updateBoardById(boardId, {
             loading: true,
             loadedValue: null,
             loadingLabel: `Analyzing move ${currentMove}…`,
@@ -493,8 +514,8 @@ const Analyze = () => {
         }
         const numMoves = gameData.moves.length;
         setGames((prev) =>
-            prev.map((board, i) =>
-                i === gameIndex
+            prev.map((board) =>
+                board.boardId === boardId
                     ? {
                           ...board,
                           // A failed request keeps the result already there.

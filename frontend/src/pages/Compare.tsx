@@ -12,6 +12,7 @@ import SearchCutShortNote from "@/components/board/SearchCutShortNote";
 import WinRate from "@/components/board/WinRate";
 import {
     ANALYSIS_RIGHT_PANEL_WIDTH,
+    BOARD_COLUMN_WIDTH,
     GAMES_URL,
     POST_ANALYSIS_URL,
     POST_WINRATE_URL,
@@ -652,7 +653,7 @@ const Compare = () => {
                         mx: "auto",
                     }}
                 >
-                    <Box>
+                    <Box sx={{ width: BOARD_COLUMN_WIDTH }}>
                         <GameBoard
                             ref={(handle) => {
                                 gameBoardRef.current = handle;

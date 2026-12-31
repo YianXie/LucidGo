@@ -7,7 +7,7 @@ import SearchCutShortNote from "@/components/board/SearchCutShortNote";
 import TopMovesTable from "@/components/board/TopMovesTable";
 import WinRate from "@/components/board/WinRate";
 import AnalysisConfigFields from "@/components/settings/AnalysisConfigFields";
-import { ANALYSIS_RIGHT_PANEL_WIDTH } from "@/constants";
+import { ANALYSIS_RIGHT_PANEL_WIDTH, BOARD_COLUMN_WIDTH } from "@/constants";
 import { ANIMATION_MS } from "@/constants";
 import { fetchModels } from "@/hooks/useAvailableModels";
 import {
@@ -260,7 +260,7 @@ const Game = ({
                 }),
             }}
         >
-            <Box>
+            <Box sx={{ width: BOARD_COLUMN_WIDTH }}>
                 <Stack
                     direction="row"
                     justifyContent="space-between"
